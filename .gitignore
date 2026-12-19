@@ -1,0 +1,18 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+*.sqlite3
+*.sqlite3-*
+.DS_Store
+._*
+.taste-skill/
+
+# Installed design skills, listed in skills-lock.json
+.agents/
+.claude/skills/
+.continue/
+.hermes/
+.junie/

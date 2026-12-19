@@ -1,0 +1,12 @@
+**/.env
+**/.venv
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/*.sqlite3*
+**/.DS_Store
+**/._*
+**/.taste-skill
+.agents
+.claude

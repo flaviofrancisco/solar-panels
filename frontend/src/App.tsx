@@ -1,0 +1,275 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { kwh, useApi, type Day, type Energy, type Overview, type Panel, type Status } from './api'
+import { addDays, fullDate, plainDate, usual } from './dates'
+import { EnergyChart } from './EnergyChart'
+import { Panels } from './Panels'
+import { Splits } from './Splits'
+import { Tabs } from './Tabs'
+import { Year } from './Year'
+
+type Tab = 'power' | 'panels'
+
+const TABS: { key: Tab; name: string }[] = [
+  { key: 'power', name: 'Power through the day' },
+  { key: 'panels', name: 'Output of each panel' },
+]
+
+const LIGHTS: Record<number, [string, string]> = {
+  1: ['good', 'Working normally'],
+  2: ['warning', 'Some inverters have alarms'],
+  3: ['critical', 'The ECU has a network problem'],
+  4: ['unknown', 'No data uploaded yet'],
+}
+
+/** Follows `value` once it stops changing, so skimming past days doesn't load each one. */
+function useSettled<T>(value: T): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), 350)
+    return () => clearTimeout(timer)
+  }, [value])
+  return settled
+}
+
+/** Keeps the clicked year where it is on screen when the details move between years. */
+function useSteadyYear(selectedYear: string | undefined) {
+  const before = useRef<number | null>(null)
+  const top = (year: string) => document.getElementById(`year-${year}`)?.getBoundingClientRect().top
+  useLayoutEffect(() => {
+    if (before.current === null || !selectedYear) return
+    window.scrollBy({ top: (top(selectedYear) ?? before.current) - before.current, behavior: 'instant' })
+    before.current = null
+  }, [selectedYear])
+  return (year: string) => {
+    if (year !== selectedYear) before.current = top(year) ?? null
+  }
+}
+
+function groupByYear(days: Day[]): [string, Day[]][] {
+  const years = new Map<string, Day[]>()
+  for (const row of days) {
+    const year = row.date.slice(0, 4)
+    years.set(year, [...(years.get(year) ?? []), row])
+  }
+  return [...years].reverse()
+}
+
+function Setup({ missing }: { missing: string[] }) {
+  return (
+    <main className="setup">
+      <h1>Add {missing.join(' and ')} to connect your panels</h1>
+      <p>Open the .env file in the project folder and add:</p>
+      <pre>{missing.map((name) => `${name}=your value`).join('\n')}</pre>
+      {missing.includes('SID') && (
+        <p>
+          SID is the ID of your solar system. Look for it on the account information page of the EMA app.
+        </p>
+      )}
+      <p>If you use Docker, then run “docker compose up -d” to apply the change.</p>
+      <button onClick={() => location.reload()}>Check again</button>
+    </main>
+  )
+}
+
+function Dashboard({ demo }: { demo: boolean }) {
+  const [picked, setPicked] = useState<string | null>(null)
+  const [metric, setMetric] = useState<'produced' | 'consumed'>('produced')
+  const [hovered, setHovered] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>('power')
+  const [refresh, setRefresh] = useState(0)
+
+  const overview = useApi<Overview>('/api/overview', refresh)
+  const history = useApi<Day[]>('/api/days', refresh)
+  const today = overview.data?.today
+  const day = picked ?? today
+  const settled = useSettled(day)
+  const energy = useApi<Energy>(settled ? `/api/energy?period=day&day=${settled}` : null, refresh)
+  const panels = useApi<Panel[]>(
+    settled && tab === 'panels' ? `/api/panels?day=${settled}` : null,
+    refresh,
+  )
+  const years = useMemo(() => groupByYear(history.data ?? []), [history.data])
+  const holdYear = useSteadyYear(day?.slice(0, 4))
+
+  if (!overview.data || !history.data || !today || !day) {
+    const error = overview.error ?? history.error
+    return (
+      <main className="setup">
+        {error ? (
+          <>
+            <h1>Can't load your system</h1>
+            <p role="alert">{error}</p>
+            <button onClick={() => setRefresh(refresh + 1)}>Try again</button>
+          </>
+        ) : (
+          <p role="status">Loading your system…</p>
+        )}
+      </main>
+    )
+  }
+
+  const { system, battery, updated, warning, calls_this_month } = overview.data
+  const days = history.data
+  const [lightClass, lightText] = LIGHTS[system.light ?? 4] ?? LIGHTS[4]
+  const first = days[0]?.date ?? today
+  const value = days.find((row) => row.date === day)?.[metric]
+  const expected = usual(days, metric, day)
+  const best = days.reduce<Day | null>(
+    (top, row) => ((row[metric] ?? 0) > (top?.[metric] ?? 0) ? row : top),
+    null,
+  )
+  const lifetime = days.reduce((sum, row) => sum + (row[metric] ?? 0), 0)
+  const metered = days.some((row) => row.consumed != null)
+  const verb = metric === 'produced' ? 'produced' : 'used'
+  const busy = overview.loading || history.loading || energy.loading || panels.loading
+  const waiting = settled !== day
+  const updateError = warning ?? overview.error ?? history.error
+
+  function select(next: string) {
+    const target = next >= today! ? today! : next < first ? first : next
+    holdYear(target.slice(0, 4))
+    setPicked(target === today ? null : target)
+  }
+
+  return (
+    <main>
+      {demo && <p className="demo">Demo mode: these numbers are made up. Remove DEMO=1 to see your panels.</p>}
+
+      <div className="top">
+        <h1 aria-live="polite">
+          <span>{day === today ? 'Today' : fullDate(day)}</span>{' '}
+          {value == null ? 'No data' : `${kwh(value)} ${verb}${day === today ? ' so far' : ''}`}
+        </h1>
+        <div className="tools">
+          {metered && (
+            <div className="group" role="group" aria-label="Show">
+              <button aria-pressed={metric === 'produced'} onClick={() => setMetric('produced')}>Produced</button>
+              <button aria-pressed={metric === 'consumed'} onClick={() => setMetric('consumed')}>Used</button>
+            </div>
+          )}
+          <div className="group" role="group" aria-label="Day">
+            <button aria-label="Previous day" disabled={day <= first} onClick={() => select(addDays(day, -1))}>
+              ‹
+            </button>
+            <input
+              type="date"
+              aria-label="Date"
+              value={day}
+              min={first}
+              max={today}
+              onChange={(event) => {
+                if (event.target.value) select(event.target.value)
+              }}
+            />
+            <button aria-label="Next day" disabled={day >= today} onClick={() => select(addDays(day, 1))}>
+              ›
+            </button>
+            <button disabled={day === today} onClick={() => select(today)}>Today</button>
+          </div>
+        </div>
+        <p className="context">
+          {expected != null && <>Usually {kwh(expected)} around this date. </>}
+          {best?.[metric] != null && best.date !== day && (
+            <>
+              The most in one day was {kwh(best[metric])}, on{' '}
+              <button className="link" onClick={() => select(best.date)}>{plainDate(best.date)}</button>.
+            </>
+          )}
+        </p>
+        <div className="status">
+          <p className={`light ${lightClass}`}>
+            {lightText}
+            {battery && `. Battery at ${battery.soc}%`}
+          </p>
+          <button className="link" disabled={busy} onClick={() => setRefresh(refresh + 1)}>
+            {busy ? 'Loading…' : 'Refresh'}
+          </button>
+        </div>
+      </div>
+
+      {updateError && (
+        <p role="alert" className="alert">Showing saved data, because the update failed. {updateError}</p>
+      )}
+
+      <div className="years">
+        {years.map(([year, rows]) => (
+          <Year
+            key={year}
+            year={year}
+            days={rows}
+            metric={metric}
+            best={best?.[metric] || 1}
+            selected={day}
+            hovered={hovered}
+            onHover={setHovered}
+            onSelect={select}
+          >
+            {day.startsWith(year) && (
+              <div className={busy || waiting ? 'details stale' : 'details'} aria-busy={busy || waiting}>
+                <Tabs label="Details of this day" tabs={TABS} active={tab} onChange={setTab}>
+                  {tab === 'power' ? (
+                    <>
+                      {energy.error && <p role="alert">{energy.error}</p>}
+                      {energy.data && <EnergyChart energy={energy.data} />}
+                    </>
+                  ) : (
+                    <>
+                      {panels.error && <p role="alert">{panels.error}</p>}
+                      {panels.data && <Panels panels={panels.data} />}
+                    </>
+                  )}
+                </Tabs>
+                {system.kind !== 'ecu' && (
+                  <Splits totals={energy.data?.totals ?? {}} battery={system.kind === 'storage'} />
+                )}
+              </div>
+            )}
+          </Year>
+        ))}
+      </div>
+
+      <footer>
+        <p>
+          <strong>
+            {Math.round(lifetime).toLocaleString('en')} kWh {verb} since {plainDate(first)}
+          </strong>
+          {system.capacity_kw && ` by a ${system.capacity_kw} kW system`}. Month totals are in kWh. Pale
+          blocks are days when your system sent no data.
+        </p>
+        {!metered && (
+          <p>Your home's consumption isn't here, because the system has no meter to measure it.</p>
+        )}
+        <p>
+          {updated &&
+            `Updated ${new Date(updated * 1000).toLocaleString('en-GB', {
+              day: 'numeric',
+              month: 'long',
+              hour: '2-digit',
+              minute: '2-digit',
+            })}. `}
+          Your database updates every 4 hours during the day.{' '}
+          {calls_this_month.toLocaleString('en')} requests to APsystems this month.
+        </p>
+      </footer>
+    </main>
+  )
+}
+
+export default function App() {
+  const status = useApi<Status>('/api/status')
+  if (status.error) {
+    return (
+      <main className="setup">
+        <h1>Can't reach the backend</h1>
+        <p role="alert">{status.error}</p>
+        <button onClick={() => location.reload()}>Try again</button>
+      </main>
+    )
+  }
+  if (!status.data) return null
+  return status.data.missing.length ? (
+    <Setup missing={status.data.missing} />
+  ) : (
+    <Dashboard demo={status.data.demo} />
+  )
+}
