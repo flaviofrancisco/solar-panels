@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 
 interface Props<T extends string> {
   label: string
@@ -9,6 +9,7 @@ interface Props<T extends string> {
 }
 
 export function Tabs<T extends string>({ label, tabs, active, onChange, children }: Props<T>) {
+  const id = useId()
   const list = useRef<HTMLDivElement>(null)
 
   function onKeyDown(event: KeyboardEvent) {
@@ -32,9 +33,9 @@ export function Tabs<T extends string>({ label, tabs, active, onChange, children
           <button
             key={key}
             role="tab"
-            id={`tab-${key}`}
+            id={`${id}-${key}`}
             aria-selected={key === active}
-            aria-controls="tab-panel"
+            aria-controls={`${id}-panel`}
             tabIndex={key === active ? 0 : -1}
             onClick={() => onChange(key)}
           >
@@ -42,7 +43,7 @@ export function Tabs<T extends string>({ label, tabs, active, onChange, children
           </button>
         ))}
       </div>
-      <div className="tab-panel" role="tabpanel" id="tab-panel" aria-labelledby={`tab-${active}`}>
+      <div className="tab-panel" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${active}`}>
         {children}
       </div>
     </section>

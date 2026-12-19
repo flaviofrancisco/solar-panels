@@ -21,6 +21,7 @@
   color: var(--ink);
   background: var(--page);
   overflow-anchor: none;
+  scrollbar-gutter: stable;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -96,11 +97,32 @@ button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); 
 .details > section { min-width: 0; }
 .stale :is(.tab-panel, .splits) { opacity: 0.5; }
 
-.tabs { display: flex; gap: 1.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--glass-line); }
-.tabs button { padding: 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; margin-bottom: -1px; background: none; color: var(--glass-ink-2); }
-.tabs button[aria-selected='true'] { border-bottom-color: var(--glass-ink); color: var(--glass-ink); font-weight: 600; }
+.tabs { --tab-ink: var(--ink); --tab-ink-2: var(--ink-2); --tab-line: var(--line); display: flex; gap: 1.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--tab-line); }
+.glass .tabs { --tab-ink: var(--glass-ink); --tab-ink-2: var(--glass-ink-2); --tab-line: var(--glass-line); }
+.tabs button { padding: 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; margin-bottom: -1px; background: none; color: var(--tab-ink-2); }
+.tabs button[aria-selected='true'] { border-bottom-color: var(--tab-ink); color: var(--tab-ink); font-weight: 600; }
 /* Tall enough for either tab, so switching doesn't move the years below. */
-.tab-panel { min-height: 23.5rem; }
+.details .tab-panel { min-height: 23.5rem; }
+main > section > .tab-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+
+.view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1.25rem clamp(0.875rem, 1.5vw, 1.5rem) 1.5rem; }
+.view .plot { height: clamp(16rem, 42vh, 26rem); }
+.view tbody tr { border-top: 1px solid var(--glass-line); }
+.view .scroll { max-height: none; }
+.by-month { min-width: 44rem; }
+.by-month th:first-child { position: sticky; left: 0; background: var(--glass); }
+.by-month :is(th, td):not(:first-child) { text-align: right; }
+.by-month td:last-child, .by-month tbody th { font-weight: 600; }
+.by-month :is(th, td):last-child { padding-right: 0; }
+.by-year :is(th, td) { padding-block: 0.75rem; }
+.by-year th span { display: block; color: var(--glass-ink-2); }
+.by-year strong { font-size: 1.25rem; font-weight: 600; }
+.by-year .track { width: 55%; }
+.by-year .track i { height: 1.5rem; }
+.by-year td:nth-child(4) { padding-left: 1.5rem; }
+.by-year th:nth-child(3) { padding-left: 1.5rem; }
+.by-year .extra:last-child { padding-right: 0; }
+.by-year td:nth-child(3), .by-year .extra:last-child { text-align: right; }
 .plot { height: 20rem; font-size: 0.875rem; font-variant-numeric: tabular-nums; --ink-2: var(--glass-ink-2); --grid: var(--glass-line); --axis: #5b6ea6; }
 
 .legend { display: flex; gap: 1.25rem; margin-bottom: 0.5rem; color: var(--glass-ink-2); }
@@ -162,6 +184,8 @@ pre { margin: 0; padding: 1rem 1.25rem; background: var(--control); border-radiu
   .panels .track { width: auto; }
   .tabs { gap: 1rem; }
   .tabs button { font-size: 0.9375rem; }
+  .by-year .extra { display: none; }
+  .by-year th span { white-space: normal; }
   .id-start { display: none; }
   .panels th[scope='rowgroup']::before { content: '…'; }
   /* Gaps between bars this thin only blur them. */

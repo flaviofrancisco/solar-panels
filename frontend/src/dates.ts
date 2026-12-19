@@ -2,6 +2,11 @@ import type { Day, Metric } from './api'
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
+export const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+]
+
 const DAY_MS = 86_400_000
 
 // Dates are ISO strings handled in UTC, so no time zone can shift them.
@@ -21,6 +26,7 @@ const formatter = (options: Intl.DateTimeFormatOptions) => {
 
 export const fullDate = formatter({ weekday: 'long', month: 'long', year: 'numeric' })
 export const plainDate = formatter({ month: 'long', year: 'numeric' })
+export const dayAndMonth = formatter({ month: 'long' })
 export const shortDate = formatter({ month: 'short' })
 
 /** Average of the two weeks around this date in the other years. */
@@ -45,4 +51,25 @@ export function monthTotals(days: Day[], metric: Metric): (number | null)[] {
     if (value != null) months[month] = (months[month] ?? 0) + value
   }
   return months
+}
+
+/** Compares this year with the same part of last year. Null without a full year to compare to. */
+export function samePeriod(years: [string, Day[]][], metric: Metric, today: string) {
+  const [current, previous] = years
+  if (!current || !previous || previous[1][0].date.slice(5) !== '01-01') return null
+  const total = (days: Day[]) =>
+    days.reduce((sum, row) => (row.date.slice(5) <= today.slice(5) ? sum + (row[metric] ?? 0) : sum), 0)
+  const before = total(previous[1])
+  if (!before) return null
+  return { year: current[0], previous: previous[0], now: total(current[1]), before }
+}
+
+export function bestMonth(years: [string, Day[]][], metric: Metric) {
+  let best = { name: '', total: 0 }
+  for (const [year, days] of years) {
+    monthTotals(days, metric).forEach((value, i) => {
+      if ((value ?? 0) > best.total) best = { name: `${MONTH_NAMES[i]} ${year}`, total: value ?? 0 }
+    })
+  }
+  return best
 }
