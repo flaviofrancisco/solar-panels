@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { amount, kwh, type Day, type Metric } from './api'
 import { dayAndMonth, MONTH_NAMES, MONTHS, monthTotals } from './dates'
+import { MonthDays } from './MonthDays'
 
 interface Props {
   /** Newest year first, as the day view shows them. */
@@ -61,63 +63,99 @@ function MonthTick({ x, y, width, payload }: TickProps) {
 }
 
 export function MonthsByYear({ years, metric, today }: Props) {
+  /** The month whose days are shown, as "YYYY-MM". */
+  const [zoomed, setZoomed] = useState<string | null>(null)
   const series = [...years].reverse().map(([year, days], i) => ({
     year,
     months: monthTotals(days, metric),
     color: shade(metric, i, years.length),
   }))
   const rows = MONTHS.map((_, month) => ({ month }))
+  const monthKey = (year: string, month: number) => `${year}-${String(month + 1).padStart(2, '0')}`
+
+  /** A click beside the bars opens the newest year that has this month. */
+  function zoomNewest(month: number) {
+    const newest = series.findLast(({ months }) => months[month] != null)
+    if (newest) setZoomed(monthKey(newest.year, month))
+  }
+
   const missing = years.flatMap(([, days]) => days).filter((row) => row[metric] == null && row.date !== today)
 
   return (
     <div className="glass view">
-      <ul className="legend">
-        {series.map(({ year, color }) => (
-          <li key={year}>
-            <i className="key-box" style={{ background: color }} />
-            {year}
-          </li>
-        ))}
-      </ul>
-      <div className="plot">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={rows}
-            margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
-            barGap={2}
-            barCategoryGap="18%"
-          >
-            <CartesianGrid vertical={false} stroke="var(--grid)" />
-            <XAxis
-              dataKey="month"
-              interval={0}
-              tickLine={false}
-              tickMargin={6}
-              stroke="var(--axis)"
-              tick={MonthTick}
-            />
-            <YAxis
-              width={48}
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: 'var(--ink-2)' }}
-              tickFormatter={(value: number) => value.toLocaleString('en')}
-            />
-            <Tooltip isAnimationActive={false} cursor={false} content={<MonthTip series={series} />} />
-            {series.map(({ year, months, color }) => (
-              <Bar
-                key={year}
-                name={year}
-                dataKey={(row: { month: number }) => months[row.month]}
-                fill={color}
-                maxBarSize={24}
-                radius={[3, 3, 0, 0]}
-                isAnimationActive={false}
-              />
+      {zoomed ? (
+        <MonthDays
+          month={zoomed}
+          days={[...years].reverse().flatMap(([, days]) => days)}
+          metric={metric}
+          today={today}
+          onChange={setZoomed}
+          onClose={() => {
+            // The button that closes the month disappears, so move the focus to the month's number.
+            document.getElementById(`month-${zoomed}`)?.focus({ preventScroll: true })
+            setZoomed(null)
+          }}
+        />
+      ) : (
+        <>
+          <ul className="legend">
+            {series.map(({ year, color }) => (
+              <li key={year}>
+                <i className="key-box" style={{ background: color }} />
+                {year}
+              </li>
             ))}
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+          </ul>
+          <div className="plot">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={rows}
+                margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
+                barGap={2}
+                barCategoryGap="18%"
+                className="zoomable"
+                onClick={({ activeTooltipIndex }) => {
+                  if (activeTooltipIndex != null) zoomNewest(Number(activeTooltipIndex))
+                }}
+              >
+                <CartesianGrid vertical={false} stroke="var(--grid)" />
+                <XAxis
+                  dataKey="month"
+                  interval={0}
+                  tickLine={false}
+                  tickMargin={6}
+                  stroke="var(--axis)"
+                  tick={MonthTick}
+                />
+                <YAxis
+                  width={48}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: 'var(--ink-2)' }}
+                  tickFormatter={(value: number) => value.toLocaleString('en')}
+                />
+                <Tooltip isAnimationActive={false} cursor={{ fill: 'var(--grid)', fillOpacity: 0.5, stroke: 'none' }} content={<MonthTip series={series} />} />
+                {series.map(({ year, months, color }) => (
+                  <Bar
+                    key={year}
+                    name={year}
+                    dataKey={(row: { month: number }) => months[row.month]}
+                    fill={color}
+                    maxBarSize={24}
+                    radius={[3, 3, 0, 0]}
+                    isAnimationActive={false}
+                    onClick={(_, month, event) => {
+                      event.stopPropagation()
+                      setZoomed(monthKey(year, month))
+                    }}
+                  />
+                ))}
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="quiet">Select a month to see its days.</p>
+        </>
+      )}
       <div className="scroll">
         <table className="by-month">
           <thead>
@@ -136,7 +174,18 @@ export function MonthsByYear({ years, metric, today }: Props) {
               <tr key={year}>
                 <th scope="row">{year}</th>
                 {months.map((value, i) => (
-                  <td key={MONTHS[i]}>{value == null ? '' : round(value)}</td>
+                  <td key={MONTHS[i]}>
+                    {value != null && (
+                      <button
+                        id={`month-${monthKey(year, i)}`}
+                        aria-label={`${MONTH_NAMES[i]} ${year}, ${round(value)} kWh, show days`}
+                        aria-pressed={zoomed === monthKey(year, i)}
+                        onClick={() => setZoomed(monthKey(year, i))}
+                      >
+                        {round(value)}
+                      </button>
+                    )}
+                  </td>
                 ))}
                 <td>{round(sum(months))}</td>
               </tr>

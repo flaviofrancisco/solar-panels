@@ -114,6 +114,14 @@ main > section > .tab-panel { display: grid; grid-template-columns: minmax(0, 1f
 .by-month :is(th, td):not(:first-child) { text-align: right; }
 .by-month td:last-child, .by-month tbody th { font-weight: 600; }
 .by-month :is(th, td):last-child { padding-right: 0; }
+.by-month button { min-height: 2rem; margin-right: -0.5rem; padding: 0 0.5rem; border: 0; background: none; }
+.by-month button:hover { background: var(--glass-line); }
+.by-month button[aria-pressed='true'] { background: var(--glass-ink); color: var(--glass); font-weight: 600; }
+.zoomable { cursor: pointer; }
+.month-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
+.month-head h2 { flex: 1; min-width: min(100%, 14rem); font-size: 1.25rem; font-weight: 600; line-height: 1.3; }
+.month-head h2 span { display: block; font-size: 1rem; font-weight: 480; color: var(--glass-ink-2); }
+.month-head button { background: none; border-color: var(--axis, #5b6ea6); }
 .by-year :is(th, td) { padding-block: 0.75rem; }
 .by-year th span { display: block; color: var(--glass-ink-2); }
 .by-year strong { font-size: 1.25rem; font-weight: 600; }
@@ -184,6 +192,8 @@ pre { margin: 0; padding: 1rem 1.25rem; background: var(--control); border-radiu
   .panels .track { width: auto; }
   .tabs { gap: 1rem; }
   .tabs button { font-size: 0.9375rem; }
+  .month-head { justify-content: space-between; }
+  .month-head h2 { order: 1; flex-basis: 100%; }
   .by-year .extra { display: none; }
   .by-year th span { white-space: normal; }
   .id-start { display: none; }
