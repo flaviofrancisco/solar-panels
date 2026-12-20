@@ -95,8 +95,8 @@ button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); 
 
 .details { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem clamp(1.5rem, 3vw, 3rem); padding: 1.25rem clamp(0.875rem, 1.5vw, 1.5rem) 1.5rem; border-top: 1px solid var(--glass-line); min-height: 24rem; align-content: start; }
 .details > section { min-width: 0; }
-.stale :is(.tab-panel, .splits), .hours.stale { opacity: 0.5; }
-.hours { min-height: 23.5rem; }
+.stale :is(.tab-panel, .splits) { opacity: 0.5; }
+.hours { min-height: 27rem; }
 
 .tabs { --tab-ink: var(--ink); --tab-ink-2: var(--ink-2); --tab-line: var(--line); display: flex; gap: 1.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--tab-line); }
 .glass .tabs { --tab-ink: var(--glass-ink); --tab-ink-2: var(--glass-ink-2); --tab-line: var(--glass-line); }

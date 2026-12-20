@@ -1,6 +1,15 @@
 import { kwh, type Day, type Energy, type Metric, type Result } from './api'
 import { addDays, fullDate, MONTH_NAMES } from './dates'
+import { EnergyChart } from './EnergyChart'
 import { HourChart } from './HourChart'
+import { Tabs } from './Tabs'
+
+export type DayTab = 'power' | 'hours'
+
+const TABS: { key: DayTab; name: string }[] = [
+  { key: 'power', name: 'Power through the day' },
+  { key: 'hours', name: 'Energy by hour' },
+]
 
 interface Props {
   day: string
@@ -11,12 +20,25 @@ interface Props {
   energy: Result<Energy>
   /** The energy is still that of the previous day. */
   waiting: boolean
+  tab: DayTab
+  onTab: (tab: DayTab) => void
   onChange: (day: string) => void
   onClose: () => void
 }
 
-/** The hours of one day, opened from its month. */
-export function DayHours({ day, days, metric, today, energy, waiting, onChange, onClose }: Props) {
+/** The hours and power curve of one day, opened from its month. */
+export function DayHours({
+  day,
+  days,
+  metric,
+  today,
+  energy,
+  waiting,
+  tab,
+  onTab,
+  onChange,
+  onClose,
+}: Props) {
   const total = days.find((row) => row.date === day)?.[metric]
   const busy = waiting || energy.loading
 
@@ -44,11 +66,18 @@ export function DayHours({ day, days, metric, today, energy, waiting, onChange, 
         </div>
       </div>
       <div className={busy ? 'hours stale' : 'hours'} aria-busy={busy}>
-        {energy.error && !busy ? (
-          <p role="alert">{energy.error}</p>
-        ) : (
-          energy.data && <HourChart energy={energy.data} metric={metric} />
-        )}
+        <Tabs label="Details of this day" tabs={TABS} active={tab} onChange={onTab}>
+          {energy.error && !busy ? (
+            <p role="alert">{energy.error}</p>
+          ) : (
+            energy.data &&
+            (tab === 'power' ? (
+              <EnergyChart energy={energy.data} />
+            ) : (
+              <HourChart energy={energy.data} metric={metric} />
+            ))
+          )}
+        </Tabs>
       </div>
     </>
   )

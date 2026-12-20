@@ -1,6 +1,6 @@
 # Solar panels
 
-A dashboard for an APsystems solar system. Every day since installation is a bar, with one row per year on the same calendar. Select a day to see its power curve, the energy of each hour and the output of each panel. Two more tabs compare the same month across years, and whole years. Select a month there to see it day by day, and a day to see it hour by hour. If the system has a meter or storage unit, it also shows consumption and grid use.
+A dashboard for an APsystems solar system. Every day since installation is a bar, with one row per year on the same calendar. Select a day to see its power curve, the energy of each hour and the output of each panel. Two more tabs compare the same month across years, and whole years. Select a month there to see it day by day, and a day to see its hours and power curve. If the system has a meter or storage unit, it also shows consumption and grid use.
 
 React frontend, FastAPI backend, SQLite database. The backend signs the requests, so the app secret never reaches the browser.
 

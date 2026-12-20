@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { amount, kwh, type Day, type Energy, type Metric, type Result } from './api'
 import { dayAndMonth, MONTH_NAMES, MONTHS, monthTotals } from './dates'
-import { DayHours } from './DayHours'
+import { DayHours, type DayTab } from './DayHours'
 import { MonthDays } from './MonthDays'
 
 interface Props {
@@ -77,6 +77,7 @@ export function MonthsByYear({ years, metric, today, day, energy, waiting, onSel
   const [zoomed, setZoomed] = useState<string | null>(null)
   /** Whether the hours of the selected day are shown instead of the month. */
   const [dayOpen, setDayOpen] = useState(false)
+  const [dayTab, setDayTab] = useState<DayTab>('hours')
   const allDays = [...years].reverse().flatMap(([, days]) => days)
   const series = [...years].reverse().map(([year, days], i) => ({
     year,
@@ -110,6 +111,8 @@ export function MonthsByYear({ years, metric, today, day, energy, waiting, onSel
           today={today}
           energy={energy}
           waiting={waiting}
+          tab={dayTab}
+          onTab={setDayTab}
           onChange={openDay}
           onClose={() => {
             document.getElementById(`month-${zoomed}`)?.focus({ preventScroll: true })
