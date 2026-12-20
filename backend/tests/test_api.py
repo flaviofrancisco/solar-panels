@@ -9,6 +9,7 @@ from app.cache import Cache, is_final
 from app.demo import DemoClient
 from app.service import SolarService, hourly
 from app.store import MemoryStore, Saved, SQLiteStore
+from app.sun import sun_times
 from app.sync import history_allowance, sync_once
 
 
@@ -279,3 +280,21 @@ def test_days_cover_installation_until_today(monkeypatch):
     days = asyncio.run(run())
     assert [row["date"] for row in days] == [start + timedelta(days=i) for i in range(71)]
     assert {"produced", "consumed"} <= days[0].keys()
+
+
+@pytest.mark.parametrize(("zone", "day", "rise", "set_"), [
+    ("Europe/Amsterdam", date(2026, 12, 20), "08:46", "16:29"),
+    ("Europe/Amsterdam", date(2026, 6, 21), "05:18", "22:06"),
+    ("America/Sao_Paulo", date(2026, 12, 21), "05:17", "18:52"),
+])
+def test_sun_times(zone, day, rise, set_):
+    times = sun_times(zone, day)
+    for found, expected in ((times["rise"], rise), (times["set"], set_)):
+        hour, minute = map(int, expected.split(":"))
+        assert found.date() == day
+        assert abs(found.hour * 60 + found.minute - hour * 60 - minute) <= 5
+
+
+def test_sun_times_are_unknown_without_a_place_or_a_sunset():
+    assert sun_times("", date(2026, 6, 21)) is None
+    assert sun_times("Arctic/Longyearbyen", date(2026, 6, 21)) is None

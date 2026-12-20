@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import type { Energy, Metric } from './api'
+import { watts, type Energy, type Metric } from './api'
 
 const SHOWN: { key: Metric; name: string }[] = [
   { key: 'produced', name: 'Produced' },
@@ -27,7 +27,7 @@ const toMinutes = (label: string) => {
 function format(value: number | null | undefined, unit: Energy['unit']) {
   if (value == null) return 'No data'
   if (unit === 'W') {
-    return value >= 1000 ? `${(value / 1000).toFixed(2)} kW` : `${Math.round(value)} W`
+    return watts(value)
   }
   return `${value.toLocaleString('en', { maximumFractionDigits: value < 100 ? 2 : 0 })} kWh`
 }

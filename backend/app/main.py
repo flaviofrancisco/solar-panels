@@ -14,6 +14,7 @@ from .cache import Cache
 from .config import ROOT, load_settings
 from .service import InvalidDate, Period, SolarService, build_service
 from .store import MemoryStore, SQLiteStore
+from .sun import sun_times
 from .sync import run_sync
 
 
@@ -82,6 +83,7 @@ async def overview(request: Request, service: Service) -> dict:
             "kind": system.kind,
         },
         "today": system.today(),
+        "sun": sun_times(system.timezone, system.today()),
         "summary": summary,
         "battery": battery,
         "updated": service.oldest.timestamp() if service.oldest else None,

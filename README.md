@@ -1,12 +1,22 @@
 # Solar panels
 
-A dashboard for an APsystems solar system. Every day since installation is a bar, with one row per year on the same calendar. Select a day to see its power curve, the energy of each hour and the output of each panel. Two more tabs compare the same month across years, and whole years. Select a month there to see it day by day, and a day to see its hours and power curve. If the system has a meter or storage unit, it also shows consumption and grid use.
+A dashboard for an APsystems solar system. The main page shows the power right now, as a sun that shines brighter the more your panels produce and a moon at night, with today's energy and the capacity of the panels. From there you open three views.
+
+In the first, every day since installation is a bar, with one row per year on the same calendar. Select a day to see its power curve, the energy of each hour and the output of each panel. Two more tabs compare the same month across years, and whole years. Select a month there to see it day by day, and a day to see its hours and power curve. If the system has a meter or storage unit, it also shows consumption and grid use.
 
 React frontend, FastAPI backend, SQLite database. The backend signs the requests, so the app secret never reaches the browser.
 
 ## Screenshots
 
 These show the demo mode, so the numbers are made up.
+
+**Main page:** the power right now, with a sun that follows it, today's energy and the capacity of the panels.
+
+![Main page at midday in June: a bright sun with 3.08 kW, 25.6 kWh today, 4.92 kW capacity and buttons to the three views](docs/screenshots/main.png)
+
+At night:
+
+![Main page at night: a moon with 0 W](docs/screenshots/main-night.png)
 
 **Day by day:** every day since installation, with the details of the selected day.
 
@@ -76,6 +86,8 @@ To see the app with made-up data, including consumption: `DEMO=1 ./dev.sh`.
 
 ## Good to know
 
+- The power on the main page is the last saved reading, with its time below it. It can be up to 4 hours old during the day. Press Refresh for the newest one.
+- Day and night on the main page are estimated from the system's time zone, so they can be some minutes off.
 - The app has no login. Any device on the same network can open it, at `http://<this computer's address>:8000`, so don't forward the port on your router. To limit it to this computer, change `0.0.0.0` to `127.0.0.1` in `compose.yaml`.
 - If some ECUs have a meter or storage unit and others don't, only those with one are counted.
 

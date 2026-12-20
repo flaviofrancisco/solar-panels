@@ -167,6 +167,40 @@ thead th { color: var(--glass-ink-2); }
 .split-legend li { display: grid; grid-template-columns: auto 1fr auto 5.5rem; align-items: center; }
 .split-legend .quiet { text-align: right; }
 
+/* Main page. The sky gets bluer with the output, from the dark glass to full daylight. */
+.home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+.readouts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: 1fr 1fr; gap: 0.75rem; }
+.sky, .readout { padding: clamp(1rem, 2vw, 1.75rem); }
+.sky { --level: 0%; grid-row: 1 / -1; position: relative; display: flex; align-items: end; min-height: clamp(20rem, 52vh, 32rem); overflow: hidden; background: color-mix(in oklab, #1f5fae var(--level), #183062); transition: background-color 1s; }
+.sky.night { background: #0c1735; }
+.sky > div { position: relative; }
+.sky h1 { font-size: clamp(3rem, 2rem + 4vw, 5.5rem); line-height: 1.05; font-variant-numeric: tabular-nums; }
+.sky h1 span { font-size: 1.25rem; }
+.sky :is(h1 span, p) { color: #dbe4f8; }
+.sky-body { position: absolute; top: 0; right: 0; width: min(62%, 26rem); aspect-ratio: 1; }
+.readout { display: grid; align-content: end; gap: 0.25rem; color: var(--glass-ink-2); }
+.readout h2 { font-size: 1rem; font-weight: 480; }
+.figure { font-size: clamp(2rem, 1.5rem + 1.6vw, 3rem); font-weight: 560; line-height: 1.15; color: var(--glass-ink); }
+.meter { height: 0.5rem; margin-block: 0.375rem; border-radius: 3px; background: var(--glass-line); }
+.meter i { display: block; height: 100%; border-radius: 3px; background: var(--produced); }
+.opens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.open { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 1rem; padding: 0.75rem; text-align: left; }
+.open:hover { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.open strong { display: block; font-size: 1.25rem; font-weight: 600; line-height: 1.3; }
+.open-value { color: var(--ink-2); }
+.open-value b { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.preview { display: flex; align-items: end; gap: 2px; height: 4rem; padding: 0.5rem; border-radius: 3px; background: var(--glass); }
+.preview i { flex: 1; min-height: 1px; background: var(--produced); }
+.home-link { justify-self: start; min-height: 2.75rem; margin-block: -0.75rem; }
+h1[tabindex='-1']:focus { outline: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .rays { animation: turn 90s linear infinite; }
+  .glow { animation: breathe 5s ease-in-out infinite alternate; }
+}
+@keyframes turn { to { transform: rotate(1turn); } }
+@keyframes breathe { from { transform: scale(0.94); } to { transform: scale(1.06); } }
+
 footer { display: grid; gap: 0.5rem; color: var(--ink-2); }
 footer p { max-width: 75ch; }
 footer strong { color: var(--ink); font-weight: 600; }
@@ -185,7 +219,15 @@ pre { margin: 0; padding: 1rem 1.25rem; background: var(--control); border-radiu
   .year h2 { padding-top: 0.5rem; display: flex; justify-content: space-between; align-items: baseline; }
   .strip { height: 7.5rem; }
 }
+@media (max-width: 60rem) {
+  .opens { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 40rem) {
+  .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
+  .sky { grid-area: auto / 1 / auto / -1; min-height: 22rem; }
+  .sky-body { width: 16rem; }
+  .readout { align-content: start; padding: 0.875rem; }
+  .figure { font-size: clamp(1.375rem, 7vw, 2rem); white-space: nowrap; }
   .months li { padding-left: 0; border-left: 0; text-align: center; }
   .months span, .months strong { font-size: 0.75rem; }
   .months span { font-size: 0; }

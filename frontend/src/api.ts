@@ -16,6 +16,8 @@ export interface Overview {
     kind: 'storage' | 'meter' | 'ecu'
   }
   today: string
+  /** Estimated from the time zone. Null when that isn't possible. */
+  sun: { rise: string; set: string } | null
   battery: { soc: number; time: string | null } | null
   updated: number | null
   warning: string | null
@@ -91,5 +93,9 @@ export function amount(value: number): string {
   const digits = value < 10 ? 2 : value < 100 ? 1 : 0
   return value.toLocaleString('en', { maximumFractionDigits: digits })
 }
+
+/** Power in W as text. */
+export const watts = (value: number) =>
+  value >= 1000 ? `${(value / 1000).toFixed(2)} kW` : `${Math.round(value)} W`
 
 export const kwh = (value: number) => `${amount(value)} kWh`
