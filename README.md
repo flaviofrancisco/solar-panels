@@ -1,8 +1,32 @@
 # Solar panels
 
-A dashboard for an APsystems solar system. Every day since installation is a bar, with one row per year on the same calendar. Select a day to see its power curve and the output of each panel. Two more tabs compare the same month across years, and whole years. Select a month there to see it day by day. If the system has a meter or storage unit, it also shows consumption and grid use.
+A dashboard for an APsystems solar system. Every day since installation is a bar, with one row per year on the same calendar. Select a day to see its power curve, the energy of each hour and the output of each panel. Two more tabs compare the same month across years, and whole years. Select a month there to see it day by day, and a day to see it hour by hour. If the system has a meter or storage unit, it also shows consumption and grid use.
 
 React frontend, FastAPI backend, SQLite database. The backend signs the requests, so the app secret never reaches the browser.
+
+## Screenshots
+
+These show the demo mode, so the numbers are made up.
+
+**Day by day:** every day since installation, with the details of the selected day.
+
+![Daily production in one row per year, with the power curve of 14 June 2026 and where the energy went](docs/screenshots/day.png)
+
+**Months by year:** the same month in each year.
+
+![Bar chart and table of monthly production in 2024, 2025 and 2026](docs/screenshots/months.png)
+
+Select a month to see its days:
+
+![Bar chart of the production of each day in June 2026](docs/screenshots/month-days.png)
+
+Select a day to see its hours:
+
+![Bar chart of the production of each hour on 14 June 2026](docs/screenshots/day-hours.png)
+
+**Year by year:** whole years, with the best month of each.
+
+![Total production of 2024, 2025 and 2026 with the best month and the days with data](docs/screenshots/years.png)
 
 ## Setup
 

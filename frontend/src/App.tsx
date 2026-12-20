@@ -3,13 +3,14 @@ import { kwh, useApi, type Day, type Energy, type Overview, type Panel, type Sta
 import { addDays, bestMonth, fullDate, plainDate, samePeriod, usual } from './dates'
 import { MonthsByYear, YearByYear } from './Comparisons'
 import { EnergyChart } from './EnergyChart'
+import { HourChart } from './HourChart'
 import { Panels } from './Panels'
 import { Splits } from './Splits'
 import { Tabs } from './Tabs'
 import { Year } from './Year'
 
 type View = 'days' | 'months' | 'years'
-type Tab = 'power' | 'panels'
+type Tab = 'power' | 'hours' | 'panels'
 
 const VIEWS: { key: View; name: string }[] = [
   { key: 'days', name: 'Day by day' },
@@ -19,6 +20,7 @@ const VIEWS: { key: View; name: string }[] = [
 
 const TABS: { key: Tab; name: string }[] = [
   { key: 'power', name: 'Power through the day' },
+  { key: 'hours', name: 'Energy by hour' },
   { key: 'panels', name: 'Output of each panel' },
 ]
 
@@ -241,7 +243,17 @@ function Dashboard({ demo }: { demo: boolean }) {
           </p>
         )}
 
-        {view === 'months' && <MonthsByYear years={years} metric={metric} today={today} />}
+        {view === 'months' && (
+          <MonthsByYear
+            years={years}
+            metric={metric}
+            today={today}
+            day={day}
+            energy={energy}
+            waiting={waiting}
+            onSelectDay={select}
+          />
+        )}
         {view === 'years' && <YearByYear years={years} metric={metric} today={today} />}
         {view === 'days' && (
           <div className="years">
@@ -260,12 +272,19 @@ function Dashboard({ demo }: { demo: boolean }) {
                 {day.startsWith(year) && (
                   <div className={busy || waiting ? 'details stale' : 'details'} aria-busy={busy || waiting}>
                     <Tabs label="Details of this day" tabs={TABS} active={tab} onChange={setTab}>
-                      {tab === 'power' ? (
+                      {tab === 'power' && (
                         <>
                           {energy.error && <p role="alert">{energy.error}</p>}
                           {energy.data && <EnergyChart energy={energy.data} />}
                         </>
-                      ) : (
+                      )}
+                      {tab === 'hours' && (
+                        <>
+                          {energy.error && <p role="alert">{energy.error}</p>}
+                          {energy.data && <HourChart energy={energy.data} metric={metric} />}
+                        </>
+                      )}
+                      {tab === 'panels' && (
                         <>
                           {panels.error && <p role="alert">{panels.error}</p>}
                           {panels.data && <Panels panels={panels.data} />}

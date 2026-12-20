@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { amount, kwh, type Day, type Metric } from './api'
+import { amount, kwh, type Day, type Energy, type Metric, type Result } from './api'
 import { dayAndMonth, MONTH_NAMES, MONTHS, monthTotals } from './dates'
+import { DayHours } from './DayHours'
 import { MonthDays } from './MonthDays'
 
 interface Props {
@@ -62,9 +63,21 @@ function MonthTick({ x, y, width, payload }: TickProps) {
   )
 }
 
-export function MonthsByYear({ years, metric, today }: Props) {
+interface MonthsProps extends Props {
+  /** The day selected in the app, and its data. */
+  day: string
+  energy: Result<Energy>
+  /** The energy is still that of the previous day. */
+  waiting: boolean
+  onSelectDay: (day: string) => void
+}
+
+export function MonthsByYear({ years, metric, today, day, energy, waiting, onSelectDay }: MonthsProps) {
   /** The month whose days are shown, as "YYYY-MM". */
   const [zoomed, setZoomed] = useState<string | null>(null)
+  /** Whether the hours of the selected day are shown instead of the month. */
+  const [dayOpen, setDayOpen] = useState(false)
+  const allDays = [...years].reverse().flatMap(([, days]) => days)
   const series = [...years].reverse().map(([year, days], i) => ({
     year,
     months: monthTotals(days, metric),
@@ -72,6 +85,12 @@ export function MonthsByYear({ years, metric, today }: Props) {
   }))
   const rows = MONTHS.map((_, month) => ({ month }))
   const monthKey = (year: string, month: number) => `${year}-${String(month + 1).padStart(2, '0')}`
+
+  function openDay(next: string) {
+    onSelectDay(next)
+    setZoomed(next.slice(0, 7))
+    setDayOpen(true)
+  }
 
   /** A click beside the bars opens the newest year that has this month. */
   function zoomNewest(month: number) {
@@ -83,13 +102,28 @@ export function MonthsByYear({ years, metric, today }: Props) {
 
   return (
     <div className="glass view">
-      {zoomed ? (
+      {zoomed && dayOpen ? (
+        <DayHours
+          day={day}
+          days={allDays}
+          metric={metric}
+          today={today}
+          energy={energy}
+          waiting={waiting}
+          onChange={openDay}
+          onClose={() => {
+            document.getElementById(`month-${zoomed}`)?.focus({ preventScroll: true })
+            setDayOpen(false)
+          }}
+        />
+      ) : zoomed ? (
         <MonthDays
           month={zoomed}
-          days={[...years].reverse().flatMap(([, days]) => days)}
+          days={allDays}
           metric={metric}
           today={today}
           onChange={setZoomed}
+          onSelectDay={openDay}
           onClose={() => {
             // The button that closes the month disappears, so move the focus to the month's number.
             document.getElementById(`month-${zoomed}`)?.focus({ preventScroll: true })
@@ -180,7 +214,10 @@ export function MonthsByYear({ years, metric, today }: Props) {
                         id={`month-${monthKey(year, i)}`}
                         aria-label={`${MONTH_NAMES[i]} ${year}, ${round(value)} kWh, show days`}
                         aria-pressed={zoomed === monthKey(year, i)}
-                        onClick={() => setZoomed(monthKey(year, i))}
+                        onClick={() => {
+                          setZoomed(monthKey(year, i))
+                          setDayOpen(false)
+                        }}
                       >
                         {round(value)}
                       </button>

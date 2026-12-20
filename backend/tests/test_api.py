@@ -7,7 +7,7 @@ import pytest
 from app.apsystems import APsystemsClient, APsystemsError, sign
 from app.cache import Cache, is_final
 from app.demo import DemoClient
-from app.service import SolarService
+from app.service import SolarService, hourly
 from app.store import MemoryStore, Saved, SQLiteStore
 from app.sync import history_allowance, sync_once
 
@@ -170,8 +170,30 @@ def test_system_without_meter_reports_production_only():
 
     system, energy = asyncio.run(run())
     assert system.kind == "ecu" and system.device_ids == ["VIRT"]
+    hours = energy.pop("hours")["produced"]
+    assert hours == [1.5 if hour == 10 else None for hour in range(24)]
     assert energy == {
         "unit": "W", "labels": ["10:00"], "series": {"produced": [500]}, "totals": {"produced": 1.5}}
+
+
+def test_hours_from_power_readings():
+    times = [f"{hour:02d}:{minute:02d}" for hour in (9, 10) for minute in range(0, 60, 5)]
+    power = [600.0] * 12 + [1200.0] * 12
+    hours = hourly(times, power)
+    assert hours[9] == pytest.approx(0.6, abs=0.05) and hours[10] == pytest.approx(1.2)
+    assert hours[8] is None and hours[11] is None
+
+    scaled = hourly(times, power, 3.6)
+    assert scaled[9] + scaled[10] == pytest.approx(3.6, abs=0.002)
+    assert scaled[10] / scaled[9] == pytest.approx(hours[10] / hours[9], abs=0.01)
+
+
+def test_hours_bridge_gaps_and_keep_dark_hours():
+    # A gap over the hour is shared between both hours.
+    gap = hourly(["09:30", "10:30"], [600.0, 600.0])
+    assert gap[9] == pytest.approx(0.3) and gap[10] == pytest.approx(0.35)
+    assert hourly(["09:00", "09:05"], [0.0, None], 0.0)[9] == 0
+    assert hourly([], [], 1.0) == [None] * 24
 
 
 def test_storage_system_reports_battery():
@@ -216,6 +238,9 @@ def test_demo_periods(period):
     energy = asyncio.run(run())
     assert energy["labels"]
     assert all(len(values) == len(energy["labels"]) for values in energy["series"].values())
+    if period == "day":
+        for metric, values in energy["hours"].items():
+            assert sum(values) == pytest.approx(energy["totals"][metric], abs=0.02)
 
 
 def test_panels_parse_rows():

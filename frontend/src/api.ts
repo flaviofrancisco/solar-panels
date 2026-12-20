@@ -27,6 +27,8 @@ export interface Energy {
   labels: string[]
   series: Partial<Record<Metric, (number | null)[]>>
   totals: Totals
+  /** kWh in each hour, only for one day. Null when there are no readings. */
+  hours?: Partial<Record<Metric, (number | null)[]>>
 }
 
 /** Totals of one day. A metric is null when the system sent nothing. */
@@ -38,7 +40,7 @@ export interface Panel {
   energy: number
 }
 
-interface Result<T> {
+export interface Result<T> {
   data?: T
   error?: string
   loading: boolean

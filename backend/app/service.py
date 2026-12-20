@@ -4,6 +4,7 @@ import asyncio
 import calendar
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
+from itertools import pairwise
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -62,6 +63,31 @@ def number(value: Any) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+def hourly(times: list[str], power: list[float | None], total: float | None = None) -> list[float | None]:
+    """Energy in each hour of a day in kWh, from power readings in W.
+
+    The readings give a slightly different sum than the device's own total, so the hours are
+    scaled to add up to `total` when it is given. Hours without readings are None.
+    """
+    readings = [
+        (int(time[:2]) * 60 + int(time[3:5]), value)
+        for time, value in zip(times, power, strict=False)
+        if value is not None
+    ]
+    if not readings:
+        return [None] * 24
+    # The last reading counts for the usual 5 minutes. Between others, power changes evenly.
+    readings.append((min(readings[-1][0] + 5, 24 * 60), readings[-1][1]))
+    hours: list[float | None] = [None] * 24
+    for (start, before), (end, after) in pairwise(readings):
+        for minute in range(start, end):
+            watts = before + (after - before) * (minute + 0.5 - start) / (end - start)
+            hours[minute // 60] = (hours[minute // 60] or 0) + watts / 60_000
+    measured = sum(value or 0 for value in hours)
+    scale = total / measured if total is not None and measured > 0 else 1
+    return [None if value is None else round(value * scale, 3) for value in hours]
 
 
 def virtual_id(ecu_id: str) -> str:
@@ -234,12 +260,13 @@ class SolarService:
             times = max((r.get("time") or [] for r in results), key=len, default=[])
 
         length = max((len(values) for values in series.values()), default=0)
-        return {
+        result = {
             "unit": "kWh",
             "labels": self._labels(period, day, today, length, times),
             "series": series,
             "totals": {metric: add(values) for metric, values in series.items()},
         }
+        return {**result, "hours": series} if period == "day" else result
 
     async def _power(self, system: System, day: date, today: date) -> dict[str, Any]:
         action = "energy" if system.kind == "ecu" else "period"
@@ -250,7 +277,7 @@ class SolarService:
             date_range=day.isoformat(),
         )
         if not data:
-            return {"unit": "W", "labels": [], "series": {}, "totals": {}}
+            return {"unit": "W", "labels": [], "series": {}, "totals": {}, "hours": {}}
 
         if system.kind == "ecu":
             series = {"produced": [number(value) for value in data.get("power") or []]}
@@ -259,10 +286,16 @@ class SolarService:
             power, energy = data.get("power") or {}, data.get("today") or {}
             series = self._metrics(lambda metric: [number(value) for value in power.get(metric) or []])
             totals = self._metrics(lambda metric: number(energy.get(metric)))
+        times = data.get("time") or []
+        # During the day the totals lag behind the readings, so they can't correct the hours yet.
+        hours = {
+            metric: hourly(times, values, None if day == today else totals.get(metric))
+            for metric, values in series.items()
+        }
         if day == today:
             # The power feed's own total lags behind the summary during the day.
             totals = {**totals, **(await self.summary(system))["today"]}
-        return {"unit": "W", "labels": data.get("time") or [], "series": series, "totals": totals}
+        return {"unit": "W", "labels": times, "series": series, "totals": totals, "hours": hours}
 
     @staticmethod
     def _labels(period: Period, day: date, today: date, length: int, times: list[str]) -> list[str]:

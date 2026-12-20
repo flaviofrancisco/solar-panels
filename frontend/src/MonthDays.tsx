@@ -46,11 +46,12 @@ interface Props {
   metric: Metric
   today: string
   onChange: (month: string) => void
+  onSelectDay: (day: string) => void
   onClose: () => void
 }
 
 /** The days of one month. The scale fits this month in all years, so the same month can be compared. */
-export function MonthDays({ month, days, metric, today, onChange, onClose }: Props) {
+export function MonthDays({ month, days, metric, today, onChange, onSelectDay, onClose }: Props) {
   const months = [...new Set(days.map((row) => row.date.slice(0, 7)))]
   const index = months.indexOf(month)
   const shown = days.filter((row) => row.date.startsWith(month))
@@ -100,7 +101,16 @@ export function MonthDays({ month, days, metric, today, onChange, onClose }: Pro
       </div>
       <div className="plot">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} margin={{ top: 8, right: 0, bottom: 0, left: 0 }} barCategoryGap="12%">
+          <BarChart
+            data={rows}
+            margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
+            barCategoryGap="12%"
+            className="zoomable"
+            onClick={({ activeTooltipIndex }) => {
+              const row = activeTooltipIndex == null ? undefined : rows[Number(activeTooltipIndex)]
+              if (row?.value != null) onSelectDay(`${month}-${String(row.day).padStart(2, '0')}`)
+            }}
+          >
             <CartesianGrid vertical={false} stroke="var(--grid)" />
             <XAxis
               dataKey="day"
@@ -129,6 +139,7 @@ export function MonthDays({ month, days, metric, today, onChange, onClose }: Pro
           </BarChart>
         </ResponsiveContainer>
       </div>
+      <p className="quiet">Select a day to see its hours.</p>
       <details>
         <summary>Show as table</summary>
         <div className="scroll">
@@ -142,7 +153,15 @@ export function MonthDays({ month, days, metric, today, onChange, onClose }: Pro
             <tbody>
               {shown.map((row) => (
                 <tr key={row.date}>
-                  <th scope="row">{fullDate(row.date)}</th>
+                  <th scope="row">
+                    {row[metric] == null ? (
+                      fullDate(row.date)
+                    ) : (
+                      <button className="link" onClick={() => onSelectDay(row.date)}>
+                        {fullDate(row.date)}
+                      </button>
+                    )}
+                  </th>
                   <td>{row[metric] == null ? 'No data' : kwh(row[metric])}</td>
                 </tr>
               ))}
