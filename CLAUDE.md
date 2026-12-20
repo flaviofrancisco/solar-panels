@@ -59,7 +59,7 @@ A request flows through `main.py` (routes) → `service.py` (`SolarService`) →
 `App.tsx` holds all state: selected view (days, months, years), day, details tab, metric and refresh counter. `useApi` in `api.ts` loads a path, or nothing when it is null, and keeps the previous data while loading. Raising `refresh` adds `refresh=true` to one request only.
 
 - `/api/days` (every day since installation) feeds the bars, month totals, headline and "usually" comparison. Only the selected day's power and panels are loaded separately, after a short delay so that skimming through days doesn't cost requests. Panels load only when their tab is open.
-- `Comparisons.tsx` has the two views that compare years. Selecting a month there opens its days (`MonthDays.tsx`), and a day there opens its hours and power curve (`DayHours.tsx`). Opening a day selects it in `App.tsx`, which loads its energy as usual. The rest only uses `/api/days`, so it costs no requests.
+- `Comparisons.tsx` has the two views that compare years. The table of months is a heat map on one scale for all years. Selecting a month there opens its days (`MonthDays.tsx`), and a day there opens its hours and power curve (`DayHours.tsx`). Opening a day selects it in `App.tsx`, which loads its energy as usual. The rest only uses `/api/days`, so it costs no requests.
 - `Year.tsx` is one row per year, and the bars are also the day picker (a `slider` with keyboard and touch support). All years share one scale and calendar so they can be compared.
 - `useSteadyYear` corrects the scroll position when the details move to another year, so the clicked row stays in place.
 - Dates are ISO strings handled in UTC through `dates.ts`. "Today" comes from the backend, in the system's time zone.

@@ -21,6 +21,18 @@ const shade = (metric: Metric, index: number, count: number) => {
   return `color-mix(in oklab, var(--${metric}) ${strength}%, var(--glass))`
 }
 
+/**
+ * Heat map color of a month: the more energy, the closer to the full color of the metric.
+ * The text turns black where white would drop below a contrast of 4.5.
+ */
+const heat = (metric: Metric, value: number, most: number) => {
+  const strength = Math.round(8 + 92 * (value / most))
+  return {
+    background: `color-mix(in oklab, var(--${metric}) ${strength}%, var(--glass))`,
+    color: strength < (metric === 'produced' ? 51 : 66) ? '#fff' : '#000',
+  }
+}
+
 interface TipProps {
   active?: boolean
   payload?: readonly { payload?: { month: number } }[]
@@ -84,6 +96,7 @@ export function MonthsByYear({ years, metric, today, day, energy, waiting, onSel
     months: monthTotals(days, metric),
     color: shade(metric, i, years.length),
   }))
+  const most = Math.max(1, ...series.flatMap(({ months }) => months.map((value) => value ?? 0)))
   const rows = MONTHS.map((_, month) => ({ month }))
   const monthKey = (year: string, month: number) => `${year}-${String(month + 1).padStart(2, '0')}`
 
@@ -216,6 +229,7 @@ export function MonthsByYear({ years, metric, today, day, energy, waiting, onSel
                       <button
                         id={`month-${monthKey(year, i)}`}
                         aria-label={`${MONTH_NAMES[i]} ${year}, ${round(value)} kWh, show days`}
+                        style={heat(metric, value, most)}
                         aria-pressed={zoomed === monthKey(year, i)}
                         onClick={() => {
                           setZoomed(monthKey(year, i))

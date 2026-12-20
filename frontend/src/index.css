@@ -110,14 +110,15 @@ main > section > .tab-panel { display: grid; grid-template-columns: minmax(0, 1f
 .view .plot { height: clamp(16rem, 42vh, 26rem); }
 .view tbody tr { border-top: 1px solid var(--glass-line); }
 .view .scroll { max-height: none; }
-.by-month { min-width: 44rem; }
-.by-month th:first-child { position: sticky; left: 0; background: var(--glass); }
-.by-month :is(th, td):not(:first-child) { text-align: right; }
+.by-month { min-width: 44rem; border-collapse: separate; border-spacing: 2px; }
+.by-month :is(th, td) { padding: 0; text-align: center; }
+.by-month th:first-child { position: sticky; left: 0; z-index: 1; padding-right: 0.75rem; text-align: left; background: var(--glass); }
+.by-month :is(th, td):last-child { padding-left: 0.75rem; text-align: right; }
 .by-month td:last-child, .by-month tbody th { font-weight: 600; }
-.by-month :is(th, td):last-child { padding-right: 0; }
-.by-month button { min-height: 2rem; margin-right: -0.5rem; padding: 0 0.5rem; border: 0; background: none; }
-.by-month button:hover { background: var(--glass-line); }
-.by-month button[aria-pressed='true'] { background: var(--glass-ink); color: var(--glass); font-weight: 600; }
+/* A heat map: the fill comes from the month's value. Both ring colors are needed to show on any fill. */
+.by-month button { display: block; width: 100%; min-height: 2.75rem; padding: 0 0.25rem; border: 0; border-radius: 3px; font-weight: 560; }
+.by-month button:hover { box-shadow: inset 0 0 0 2px var(--glass-ink); }
+.by-month button:is([aria-pressed='true'], :focus-visible) { outline: 3px solid var(--glass-ink); outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--glass); }
 .zoomable { cursor: pointer; }
 .month-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
 .month-head h2 { flex: 1; min-width: min(100%, 14rem); font-size: 1.25rem; font-weight: 600; line-height: 1.3; }

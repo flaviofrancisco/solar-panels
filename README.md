@@ -12,9 +12,9 @@ These show the demo mode, so the numbers are made up.
 
 ![Daily production in one row per year, with the power curve of 14 June 2026 and where the energy went](docs/screenshots/day.png)
 
-**Months by year:** the same month in each year.
+**Months by year:** the same month in each year, as bars and as a heat map.
 
-![Bar chart and table of monthly production in 2024, 2025 and 2026](docs/screenshots/months.png)
+![Bar chart and heat map of monthly production in 2024, 2025 and 2026](docs/screenshots/months.png)
 
 Select a month to see its days:
 
