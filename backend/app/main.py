@@ -1,4 +1,5 @@
 import asyncio
+import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import date
@@ -7,13 +8,12 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pymongo.errors import PyMongoError
 
 from .apsystems import APsystemsError
 from .cache import Cache
 from .config import ROOT, load_settings
 from .service import InvalidDate, Period, SolarService, build_service
-from .store import MemoryStore, MongoStore
+from .store import MemoryStore, SQLiteStore
 from .sync import run_sync
 
 
@@ -25,13 +25,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.cache = Cache(MemoryStore())
         yield
         return
-    store = MongoStore(settings.mongo_url)
+    store = SQLiteStore(settings.database)
     app.state.cache = Cache(store)
     sync = asyncio.create_task(run_sync(app.state.cache))
     yield
     sync.cancel()
     await asyncio.gather(sync, return_exceptions=True)
-    await store.close()
+    store.close()
 
 
 app = FastAPI(title="Solar panels", lifespan=lifespan)
@@ -52,9 +52,9 @@ async def apsystems_error(_: Request, error: APsystemsError) -> JSONResponse:
     return JSONResponse({"detail": error.message, "code": error.code}, status_code=502)
 
 
-@app.exception_handler(PyMongoError)
-async def database_error(_: Request, error: PyMongoError) -> JSONResponse:
-    message = "Can't reach the database. Check that MongoDB is running."
+@app.exception_handler(sqlite3.Error)
+async def database_error(_: Request, error: sqlite3.Error) -> JSONResponse:
+    message = f"Can't use the database: {error}."
     return JSONResponse({"detail": message}, status_code=503)
 
 

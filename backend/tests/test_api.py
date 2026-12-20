@@ -1,6 +1,4 @@
 import asyncio
-import os
-import uuid
 from datetime import UTC, date, datetime, timedelta
 
 import httpx
@@ -10,7 +8,7 @@ from app.apsystems import APsystemsClient, APsystemsError, sign
 from app.cache import Cache, is_final
 from app.demo import DemoClient
 from app.service import SolarService
-from app.store import MemoryStore, MongoStore, Saved
+from app.store import MemoryStore, Saved, SQLiteStore
 from app.sync import history_allowance, sync_once
 
 
@@ -137,24 +135,26 @@ def test_sync_fills_history_once(monkeypatch):
     assert counts[0] == counts[1]
 
 
-@pytest.mark.skipif(not os.environ.get("TEST_MONGO_URL"), reason="needs TEST_MONGO_URL")
-def test_mongo_store():
+def test_sqlite_store(tmp_path):
+    path = tmp_path / "new" / "solar.sqlite3"
+    first = Saved({"power": ["1"]}, datetime(2026, 5, 10, tzinfo=UTC))
+    second = Saved(None, datetime(2026, 5, 11, 8, 30, 0, 123, tzinfo=UTC))
+
     async def run():
-        name = f"solar_test_{uuid.uuid4().hex[:8]}"
-        store = MongoStore(os.environ["TEST_MONGO_URL"], name)
-        try:
-            assert await store.load("k") is None
-            saved = Saved({"power": ["1"]}, datetime(2026, 5, 10, tzinfo=UTC))
-            await store.save("k", "/x", {"a": "b"}, saved)
+        store = SQLiteStore(path)
+        assert await store.load("k") is None
+        assert await store.calls_this_month() == 0
+        for saved in (first, second):
             await store.save("k", "/x", {"a": "b"}, saved)
             assert await store.load("k") == saved
-            assert await store.calls_this_month() == 0
-            await store.count_call()
-            await store.count_call()
-            assert await store.calls_this_month() == 2
-        finally:
-            await store._client.drop_database(name)
-            await store.close()
+        await store.count_call()
+        await store.count_call()
+        store.close()
+
+        reopened = SQLiteStore(path)
+        assert await reopened.load("k") == second
+        assert await reopened.calls_this_month() == 2
+        reopened.close()
 
     asyncio.run(run())
 

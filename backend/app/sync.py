@@ -3,10 +3,9 @@
 import asyncio
 import calendar
 import logging
+import sqlite3
 from collections.abc import AsyncIterator
 from datetime import date, datetime, timedelta
-
-from pymongo.errors import PyMongoError
 
 from .apsystems import APsystemsError
 from .cache import SETTLE, Cache
@@ -93,7 +92,7 @@ async def run_sync(cache: Cache) -> None:
             if not settings.missing and not settings.demo:
                 service = build_service(settings, cache)
                 await sync_once(service, cache, settings.monthly_budget)
-        except (APsystemsError, PyMongoError) as error:
+        except (APsystemsError, sqlite3.Error) as error:
             log.warning("Sync stopped, trying again in an hour: %s", error)
             wait = RETRY_AFTER_ERROR
         except Exception:

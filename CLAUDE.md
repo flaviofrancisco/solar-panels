@@ -2,19 +2,18 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Dashboard for an APsystems home solar system: React frontend, FastAPI backend, MongoDB. `README.md` covers setup, backups and how the sync behaves for the user.
+Dashboard for an APsystems home solar system: React frontend, FastAPI backend, SQLite. `README.md` covers setup, backups and how the sync behaves for the user.
 
 ## Commands
 
 ```sh
 docker compose up -d --build        # run the app on :8000 (rebuild after any code change)
-./dev.sh                            # live reload on :5173; first run `docker compose stop app`, both use :8000
+./dev.sh                            # live reload on :5173; first run `docker compose stop app`, both use :8000 and the same database file
 
 cd backend
 uv run pytest                       # all tests; no network or database needed
 uv run pytest -k panels             # tests matching a name
 uv run pytest tests/test_api.py::test_two_meters_are_added_together
-TEST_MONGO_URL=mongodb://127.0.0.1:27017 uv run pytest   # also runs the MongoDB store test
 
 cd frontend
 npm run build                       # type check and bundle
@@ -24,8 +23,8 @@ npm run lint                        # oxlint
 There are no frontend tests. Check UI changes in a browser, preferably with demo data:
 
 ```sh
-DEMO=1 PORT=8137 MONGO_PORT=27117 docker compose -p solar-demo up -d --build   # beside the real app
-docker compose -p solar-demo down -v                                           # remove it
+DEMO=1 PORT=8137 docker compose -p solar-demo up -d --build   # beside the real app
+docker compose -p solar-demo down                             # remove it
 ```
 
 ## The request quota shapes the design
@@ -41,7 +40,7 @@ A request flows through `main.py` (routes) → `service.py` (`SolarService`) →
 - **`end` decides whether data is final.** Pass the last day the data covers. It is final only if it was *saved* at least 3 days after `end` (30 for empty answers), because devices upload late. Judging by the period's age alone would freeze a day that was saved halfway through. Refresh never reloads final data.
 - **`sync.py`** runs inside the app process. It updates current data, then fills history with what the budget leaves after reserving `CALLS_PER_DAY`. It calls the same `SolarService` methods as the routes, so a new kind of data must be added there too if it should load in the background.
 - **`System.kind`** is `storage`, `meter` or `ecu`, and picks the endpoints. Only the first two report consumption and grid use. `ecu` systems have production only.
-- **`store.py`** has `MongoStore` and `MemoryStore`. Demo mode and tests use memory, so made-up numbers never reach the database.
+- **`store.py`** has `SQLiteStore` and `MemoryStore`. Demo mode and most tests use memory, so made-up numbers never reach the database. The file is `data/solar.sqlite3` (`DATABASE` overrides the path), which Docker mounts from the project folder. Only one app may use it at a time, and WAL mode must stay off because the folder is shared with a container.
 - **`demo.py`** fakes the APsystems client, not the service, so demo data goes through the real parsing. Its system is a metered one.
 - `.env` is read on every request in development. Docker Compose passes it as environment variables, so there the container must be recreated.
 
@@ -67,4 +66,4 @@ A request flows through `main.py` (routes) → `service.py` (`SolarService`) →
 
 ## Network access
 
-The app has no login and is deliberately open to the home network over IPv4 (`0.0.0.0` in `compose.yaml`). MongoDB has no login either and must stay on `127.0.0.1`.
+The app has no login and is deliberately open to the home network over IPv4 (`0.0.0.0` in `compose.yaml`).

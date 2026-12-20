@@ -13,7 +13,7 @@ class Settings:
     app_secret: str
     system_id: str
     demo: bool
-    mongo_url: str
+    database: Path
     monthly_budget: int
 
     @property
@@ -40,6 +40,6 @@ def load_settings() -> Settings:
         app_secret=get("APP_SECRET"),
         system_id=get("SID"),
         demo=get("DEMO") == "1",
-        mongo_url=get("MONGO_URL") or "mongodb://127.0.0.1:27017",
+        database=Path(get("DATABASE") or ROOT / "data" / "solar.sqlite3"),
         monthly_budget=int(get("MONTHLY_BUDGET") or 900),
     )
