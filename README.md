@@ -80,3 +80,9 @@ To see the app with made-up data, including consumption: `DEMO=1 ./dev.sh`.
 - If some ECUs have a meter or storage unit and others don't, only those with one are counted.
 
 API reference: [APsystems OpenAPI User Manual](https://file.apsystemsema.com:8083/apsystems/resource/openapi/Apsystems_OpenAPI_User_Manual_End_User_EN.pdf).
+
+## License
+
+© 2026 Flavio Francisco. Licensed under [Creative Commons Attribution 4.0 International](LICENSE) (CC BY 4.0): you may use, share and change it, also commercially, as long as you give credit, link to the license and say what you changed.
+
+The Figtree font has its own license, the [SIL Open Font License](frontend/public/OFL.txt).
