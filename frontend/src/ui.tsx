@@ -45,12 +45,12 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
       ref={ref}
       role="group"
       aria-label={label}
-      className="relative inline-flex rounded-xl border border-line bg-control p-1"
+      className="relative inline-flex rounded-full border border-line bg-control p-1"
     >
       {box && (
         <span
           aria-hidden="true"
-          className="absolute inset-y-1 rounded-lg bg-ink transition-[left,width] duration-300 ease-out-soft"
+          className="absolute inset-y-1 rounded-full bg-ink transition-[left,width] duration-300 ease-out-expo"
           style={{ left: box.left, width: box.width }}
         />
       )}
@@ -61,7 +61,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
           aria-pressed={key === value}
           onClick={() => onChange(key)}
           className={cx(
-            'relative min-h-9 rounded-lg px-3.5 font-medium transition-colors duration-200',
+            'relative min-h-9 rounded-full px-4 font-semibold transition-colors duration-200',
             key === value ? 'text-page' : 'text-ink-2 hover:text-ink',
           )}
         >

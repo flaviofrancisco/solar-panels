@@ -41,7 +41,7 @@ export function Panels({ panels }: { panels: Panel[] }) {
                     {isSilent(panel) ? (
                       'No output'
                     ) : (
-                      <i className="block h-3.5 rounded-r-[4px] bg-produced transition-[width] duration-500 ease-out-soft" style={{ width: `${(panel.energy / best) * 100}%` }} />
+                      <i className="block h-2.5 rounded-full bg-produced transition-[width] duration-500 ease-out-expo" style={{ width: `${(panel.energy / best) * 100}%` }} />
                     )}
                   </td>
                   <td className="pr-0 text-right">

@@ -1,61 +1,77 @@
 @import 'tailwindcss';
 
 /*
- * Dark blue glass panels on an aluminium rack. The glass looks the same in both modes,
- * only the page around it changes. Each metric has one fixed color.
+ * The sky over the panels on top, plain paper below. The sky's colours come from sky.ts and follow
+ * the time of day in both modes; only the paper changes between light and dark.
+ * Each metric has one fixed colour.
  */
 :root {
   color-scheme: light;
-  --page: #edf0f4;
-  --page-2: #e1e6ed;
-  --ink: #14203a;
-  --ink-2: #4a566e;
-  --line: #c3cad6;
+  --page: #f8f9fb;
+  --ink: #0e2240;
+  --ink-2: #51607a;
+  --line: #dfe4eb;
   --control: #ffffff;
+  --well: #eef1f5;
   --critical: #a81f20;
+  --grid: #e6eaf0;
+  --axis: #a3aebf;
+  --produced: #f0a500;
+  --consumed: #17a08b;
+  --exported: #d6538f;
+  --imported: #7283b6;
+  /* Charts and inline styles use these names. */
+  --color-produced: var(--produced);
+  --color-consumed: var(--consumed);
+  --color-exported: var(--exported);
+  --color-imported: var(--imported);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #060b17;
-    --page-2: #0d1426;
-    --ink: #eef1f7;
-    --ink-2: #a9b3c7;
-    --line: #2b3550;
-    --control: #121a2d;
+    --page: #0b101b;
+    --ink: #e9edf5;
+    --ink-2: #9ba7bb;
+    --line: #232d42;
+    --control: #141b2a;
+    --well: #121928;
     --critical: #ff9c9c;
+    --grid: #1c2537;
+    --axis: #3d4962;
+    --produced: #ffc21f;
+    --consumed: #2fb8a0;
+    --exported: #e86aa0;
+    --imported: #93a3cc;
   }
 }
 
 @theme inline {
   --font-sans: 'Figtree Variable', system-ui, sans-serif;
-  --font-display: 'Bricolage Grotesque Variable', 'Figtree Variable', system-ui, sans-serif;
 
   --color-page: var(--page);
-  --color-page-2: var(--page-2);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-line: var(--line);
   --color-control: var(--control);
+  --color-well: var(--well);
   --color-critical: var(--critical);
+  --color-produced: var(--produced);
+  --color-consumed: var(--consumed);
+  --color-exported: var(--exported);
+  --color-imported: var(--imported);
+  --color-sky: var(--sky-top);
+  --color-sky-ink: var(--sky-ink);
+  --color-sky-ink-2: var(--sky-ink-2);
 }
 
 @theme {
-  --color-glass: #12234a;
-  --color-glass-deep: #0b1733;
-  --color-glass-line: #2a3d70;
-  --color-glass-ink: #ffffff;
-  --color-glass-ink-2: #b9c5e6;
-  --color-produced: #ffc21f;
-  --color-consumed: #2fb8a0;
-  --color-exported: #e86aa0;
-  --color-imported: #93a3cc;
   --color-good: #0aac23;
   --color-warning: #e8730c;
   --color-bad: #dc3c3d;
 
   --ease-out-soft: cubic-bezier(0.22, 0.8, 0.2, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --animate-enter: enter 0.35s var(--ease-out-soft) both;
   --animate-pulse-soft: pulse-soft 1.6s ease-in-out infinite;
 }
@@ -67,6 +83,12 @@
   50% { opacity: 0.45; }
 }
 
+/* Registered, so the sky fades to its next colour instead of jumping. */
+@property --sky-top { syntax: '<color>'; inherits: true; initial-value: #4e9fe8; }
+@property --sky-bottom { syntax: '<color>'; inherits: true; initial-value: #b6ddf7; }
+@property --sky-ink { syntax: '<color>'; inherits: true; initial-value: #0b1a33; }
+@property --sky-ink-2 { syntax: '<color>'; inherits: true; initial-value: #3b4a63; }
+
 @layer base {
   html {
     background: var(--page);
@@ -74,23 +96,12 @@
     font-family: var(--font-sans);
     line-height: 1.45;
     overflow-anchor: none;
-    scrollbar-gutter: stable;
     -webkit-tap-highlight-color: transparent;
+    font-feature-settings: 'tnum' 0;
   }
-  /* Glass areas set these, so charts and tables inside them follow the dark glass. */
-  .glass {
-    --ink: var(--color-glass-ink);
-    --ink-2: var(--color-glass-ink-2);
-    --line: var(--color-glass-line);
-    --control: #1a2d5c;
-    --page: var(--color-glass);
-    --critical: #ffb0b0;
-    color: var(--ink);
-    --grid: var(--color-glass-line);
-    --axis: #5b6ea6;
-  }
+  ::selection { background: color-mix(in oklab, var(--produced) 45%, transparent); }
   :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-  .glass :focus-visible { outline-color: var(--color-glass-ink); }
+  .sky :focus-visible { outline-color: var(--sky-ink); }
   h1[tabindex='-1']:focus { outline: none; }
   button:not(:disabled), summary { cursor: pointer; }
   input[type='date']::-webkit-calendar-picker-indicator { cursor: pointer; opacity: 0.7; }
@@ -101,9 +112,15 @@
 
 @layer components {
   .data-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .data-table :is(th, td) { padding: 0.25rem 1rem 0.25rem 0; text-align: left; white-space: nowrap; font-weight: 400; }
-  .data-table thead th { color: var(--ink-2); }
+  .data-table :is(th, td) { padding: 0.375rem 1rem 0.375rem 0; text-align: left; white-space: nowrap; font-weight: 400; }
+  .data-table thead th { color: var(--ink-2); font-size: 0.875rem; }
+  .data-table tbody tr + tr :is(th, td) { border-top: 1px solid var(--line); }
 }
+
+/* The sky behind the header and the headline of every page. Its colours are set on the page by sky.ts. */
+.sky-root { transition: --sky-top 2s, --sky-bottom 2s, --sky-ink 2s, --sky-ink-2 2s; }
+.sky { color: var(--sky-ink); }
+.sky-band { background: linear-gradient(var(--sky-top), var(--sky-bottom)); }
 
 /* The sun's place on its arc. --t is 0 at sunrise and 1 at sunset; a registered number can be animated. */
 @property --t {
@@ -112,7 +129,7 @@
   initial-value: 0;
 }
 
-.arc { --t: 0; transition: --t 1.8s var(--ease-out-soft); }
+.arc { --t: 0; transition: --t 1.8s var(--ease-out-expo); }
 .arc-body {
   left: calc(var(--t) * 100%);
   /* The quadratic curve of the path in Sky.tsx, in percent of its box. */
@@ -121,26 +138,31 @@
 .arc-clip { width: calc(var(--t) * 1000px + 10px); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .rays { animation: turn 90s linear infinite; }
-  .glow { animation: breathe 5s ease-in-out infinite alternate; transform-origin: center; }
+  .halo { animation: breathe 6s ease-in-out infinite alternate; transform-origin: center; transform-box: fill-box; }
   .stars circle { animation: twinkle 4s ease-in-out infinite alternate; }
   .stars circle:nth-child(2n) { animation-delay: -2s; }
   .stars circle:nth-child(3n) { animation-duration: 6s; }
 
-  /* Changing page fades the content while the header stays. */
-  ::view-transition-old(root) { animation: 0.16s ease-in both fade-out; }
-  ::view-transition-new(root) { animation: 0.32s var(--ease-out-soft) both enter; }
+  /*
+   * Changing page: the sky stays and changes its height, the header and tab bar stay put,
+   * and the paper slides toward the page that opens.
+   */
+  ::view-transition-group(sky) { animation-duration: 0.45s; animation-timing-function: var(--ease-out-expo); }
+  ::view-transition-old(sky), ::view-transition-new(sky) { animation-duration: 0.45s; }
+  ::view-transition-old(root) { animation: 0.18s ease-in both slide-out; }
+  ::view-transition-new(root) { animation: 0.42s var(--ease-out-expo) both slide-in; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .arc { transition: none; }
+  .arc, .sky-root { transition: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   *, ::before, ::after { transition-duration: 0s !important; }
 }
-@keyframes turn { to { transform: rotate(1turn); } }
-@keyframes breathe { from { transform: scale(0.94); } to { transform: scale(1.06); } }
+@keyframes breathe { from { transform: scale(0.92); } to { transform: scale(1.08); } }
 @keyframes twinkle { from { opacity: 1; } to { opacity: 0.35; } }
-@keyframes fade-out { to { opacity: 0; } }
+@keyframes slide-out { to { opacity: 0; translate: calc(var(--dir, 1) * -1.5rem) 0; } }
+@keyframes slide-in { from { opacity: 0; translate: calc(var(--dir, 1) * 2.5rem) 0; } }
 
+.sky-band { view-transition-name: sky; }
 .site-header { view-transition-name: header; }
 .tab-bar { view-transition-name: tab-bar; }
 
@@ -149,7 +171,7 @@
 .plot .recharts-surface:focus, .plot .recharts-wrapper:focus { outline: none; }
 
 /* Year strips: gaps between bars this thin only blur them on phones. */
-.gap { fill: var(--color-glass-line); shape-rendering: crispEdges; }
+.gap { fill: var(--line); shape-rendering: crispEdges; }
 @media (max-width: 40rem) {
   .strip-bar { transform: scaleX(1.25); transform-box: fill-box; transform-origin: center; }
   .strip svg { shape-rendering: crispEdges; }

@@ -1,51 +1,52 @@
 import { useId, type CSSProperties } from 'react'
 import { useRisen } from './hooks'
+import { moonPhase } from './skyColors'
+import { cx } from './styles'
 
-const RAYS = Array.from({ length: 16 }, (_, i) => i * 22.5)
-
-/** A sun whose rays, glow and color follow `level`, from 0 (no output) to 1 (full output). */
+/** A pale sun with soft rings of light that grow with `level`, from 0 (no output) to 1 (full output). */
 export function Sun({ level, className }: { level: number; className?: string }) {
-  const core = `color-mix(in oklab, #fff0b3 ${Math.round(level * 75)}%, var(--color-produced))`
-  const tip = 56 + 36 * level
   return (
-    <svg className={className} viewBox="-120 -120 240 240" aria-hidden="true">
-      <g className="glow" fill="var(--color-produced)">
-        <circle r={54 + 62 * level} opacity={0.05 + 0.1 * level} />
-        <circle r={48 + 38 * level} opacity={0.07 + 0.15 * level} />
+    <svg className={className} viewBox="-100 -100 200 200" aria-hidden="true">
+      <g className="halo" fill="#fff6cf">
+        <circle r={46 + 50 * level} opacity={0.12 + 0.08 * level} />
+        <circle r={40 + 26 * level} opacity={0.22 + 0.12 * level} />
       </g>
-      <g className="rays" stroke="var(--color-produced)" strokeWidth="5" strokeLinecap="round">
-        {RAYS.map((angle, i) => (
-          <line
-            key={angle}
-            transform={`rotate(${angle})`}
-            y1="-50"
-            y2={-(i % 2 ? 50 + (tip - 50) * 0.6 : tip)}
-            opacity={0.45 + 0.55 * level}
-          />
-        ))}
-      </g>
-      <circle r="38" fill={core} />
+      <circle r="34" fill="#fff3b8" />
+      <circle r="34" fill="none" stroke="#ffe27a" strokeWidth="3" opacity={0.4 + 0.6 * level} />
     </svg>
   )
 }
 
-export function Moon({ className }: { className?: string }) {
+/**
+ * The moon in its current phase. The lit part is a half disc on one side plus an ellipse whose
+ * width follows the phase, lit or dark depending on whether the moon is more or less than half full.
+ */
+export function Moon({ now, className }: { now: number; className?: string }) {
+  const phase = moonPhase(now)
+  const r = 40
+  const waxing = phase < 0.5
+  // 1 at new and full moon, 0 at the quarters.
+  const bulge = Math.cos(phase * 2 * Math.PI) * r
+  const outer = waxing ? 1 : 0
+  const inner = phase < 0.25 || phase > 0.75 ? (waxing ? 0 : 1) : waxing ? 1 : 0
+  const lit = `M 0 ${-r} A ${r} ${r} 0 0 ${outer} 0 ${r} A ${Math.abs(bulge)} ${r} 0 0 ${inner} 0 ${-r} Z`
   return (
-    <svg className={className} viewBox="-120 -120 240 240" aria-hidden="true">
-      <circle className="glow" r="74" fill="var(--color-glass-ink-2)" opacity="0.1" />
-      <path d="M 14 -48 A 50 50 0 1 0 48 20 A 42 42 0 0 1 14 -48 Z" fill="#e9edf8" />
+    <svg className={className} viewBox="-100 -100 200 200" aria-hidden="true">
+      <circle className="halo" r="64" fill="#dfe6fb" opacity="0.08" />
+      <circle r={r} fill="#dfe6fb" opacity="0.14" />
+      <path d={lit} fill="#eef2fc" />
     </svg>
   )
 }
 
 const STARS = [
   [6, 18, 1.5], [14, 52, 1], [23, 8, 1], [31, 38, 1.5], [44, 14, 1], [52, 46, 1], [61, 24, 1.5],
-  [72, 6, 1], [79, 40, 1], [88, 20, 1.5], [95, 50, 1], [38, 62, 1], [66, 58, 1.5],
+  [72, 6, 1], [79, 40, 1], [88, 20, 1.5], [95, 50, 1], [38, 62, 1], [66, 58, 1.5], [9, 70, 1], [84, 66, 1],
 ]
 
-export function Stars() {
+export function Stars({ className }: { className?: string }) {
   return (
-    <svg className="stars absolute inset-0 size-full" aria-hidden="true">
+    <svg className={cx('stars pointer-events-none absolute inset-0 size-full', className)} aria-hidden="true">
       {STARS.map(([x, y, r]) => (
         <circle key={`${x}-${y}`} cx={`${x}%`} cy={`${y}%`} r={r} fill="#fff" />
       ))}
@@ -57,6 +58,7 @@ interface ArcProps {
   /** Share of the daylight that has passed, from 0 at sunrise to 1 at sunset. Null at night. */
   progress: number | null
   level: number
+  now: number
   rise?: string
   set?: string
 }
@@ -65,7 +67,7 @@ interface ArcProps {
  * The path of the sun over the day. The sun starts at the horizon and climbs to its place once,
  * when the page opens.
  */
-export function Arc({ progress, level, rise, set }: ArcProps) {
+export function Arc({ progress, level, now, rise, set }: ArcProps) {
   const risen = useRisen()
   const clip = `arc${useId().replace(/[^\w-]/g, '')}`
   const night = progress === null
@@ -73,7 +75,7 @@ export function Arc({ progress, level, rise, set }: ArcProps) {
 
   return (
     <div className="relative">
-      <div className="arc relative h-36 sm:h-48 lg:h-56" style={{ '--t': t } as CSSProperties}>
+      <div className="arc relative h-[clamp(8rem,20vh,15rem)]" style={{ '--t': t } as CSSProperties}>
         <svg
           className="absolute inset-0 size-full overflow-visible"
           viewBox="0 0 1000 400"
@@ -84,9 +86,10 @@ export function Arc({ progress, level, rise, set }: ArcProps) {
             d="M 0 360 Q 500 -280 1000 360"
             fill="none"
             stroke="currentColor"
-            strokeOpacity={night ? 0.18 : 0.28}
-            strokeWidth="1.5"
-            strokeDasharray="2 7"
+            strokeOpacity={night ? 0.25 : 0.45}
+            strokeWidth="2"
+            strokeDasharray="1 9"
+            strokeLinecap="round"
             vectorEffect="non-scaling-stroke"
           />
           <defs>
@@ -100,8 +103,8 @@ export function Arc({ progress, level, rise, set }: ArcProps) {
               clipPath={`url(#${clip})`}
               d="M 0 360 Q 500 -280 1000 360"
               fill="none"
-              stroke="var(--color-produced)"
-              strokeOpacity="0.85"
+              stroke="#fff7d6"
+              strokeOpacity="0.9"
               strokeWidth="2.5"
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
@@ -113,21 +116,21 @@ export function Arc({ progress, level, rise, set }: ArcProps) {
             y1="360"
             y2="360"
             stroke="currentColor"
-            strokeOpacity="0.35"
+            strokeOpacity="0.3"
             vectorEffect="non-scaling-stroke"
           />
         </svg>
         {night ? (
-          <Moon className="absolute top-0 right-[8%] w-24 sm:w-32" />
+          <Moon now={now} className="absolute top-0 right-[6%] w-24 sm:w-32" />
         ) : (
           <div className="arc-body absolute -translate-1/2">
-            <Sun level={level} className="w-24 sm:w-32 lg:w-40" />
+            <Sun level={level} className="w-28 sm:w-36 lg:w-44" />
           </div>
         )}
       </div>
       {rise && set && (
         <div
-          className="mt-2 flex justify-between text-sm text-ink-2 tabular-nums"
+          className="mt-2 flex justify-between text-sm font-medium text-sky-ink-2 tabular-nums"
           title="Estimated from your time zone"
         >
           <span>Sunrise {rise}</span>
@@ -137,4 +140,3 @@ export function Arc({ progress, level, rise, set }: ArcProps) {
     </div>
   )
 }
-

@@ -43,9 +43,16 @@ export function useIndicator<T extends HTMLElement>(active: string) {
       setBox(item ? { left: item.offsetLeft, width: item.offsetWidth } : null)
     }
     measure()
+    // The items change width when the font loads, even where the list as a whole doesn't.
     const observer = new ResizeObserver(measure)
     observer.observe(list)
-    return () => observer.disconnect()
+    for (const item of list.children) observer.observe(item)
+    let live = true
+    void document.fonts.ready.then(() => live && measure())
+    return () => {
+      live = false
+      observer.disconnect()
+    }
   }, [active])
   return [ref, box] as const
 }

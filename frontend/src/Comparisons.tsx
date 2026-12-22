@@ -5,10 +5,10 @@ import { dayAndMonth, MONTH_NAMES, MONTHS, monthTotals } from './dates'
 import { DayHours, type DayTab } from './DayHours'
 import { MonthDays } from './MonthDays'
 import { useChartMotion, useRisen } from './hooks'
-import { METRIC_BG, cx, glass, heading, quietClass, tableClass, tipClass } from './styles'
+import { METRIC_BG, cx, heading, quietClass, sectionClass, tableClass, tipClass } from './styles'
 
-const viewClass = cx(glass, 'grid gap-4 rounded-3xl p-4 sm:p-6')
-const stickyCell = 'sticky left-0 z-[1] bg-glass pr-3! text-left!'
+const viewClass = cx(sectionClass, 'gap-6')
+const stickyCell = 'sticky left-0 z-[1] bg-page pr-3! text-left!'
 
 /** A bar that grows to `width` percent once it appears. */
 function Grow({ className, width }: { className: string; width: number }) {
@@ -34,18 +34,18 @@ const round = (value: number) => Math.round(value).toLocaleString('en')
 /** The newest year has the full color and older years fade, so the order is visible. */
 const shade = (metric: Metric, index: number, count: number) => {
   const strength = count < 2 ? 100 : 45 + (55 * index) / (count - 1)
-  return `color-mix(in oklab, var(--color-${metric}) ${strength}%, var(--color-glass))`
+  return `color-mix(in oklab, var(--color-${metric}) ${strength}%, var(--page))`
 }
 
 /**
  * Heat map color of a month: the more energy, the closer to the full color of the metric.
- * The text turns black where white would drop below a contrast of 4.5.
+ * Pale cells keep the ink of the page, and strong ones turn black, which reads on every metric colour.
  */
 const heat = (metric: Metric, value: number, most: number) => {
   const strength = Math.round(8 + 92 * (value / most))
   return {
-    background: `color-mix(in oklab, var(--color-${metric}) ${strength}%, var(--color-glass))`,
-    color: strength < (metric === 'produced' ? 51 : 66) ? '#fff' : '#000',
+    background: `color-mix(in oklab, var(--color-${metric}) ${strength}%, var(--well))`,
+    color: strength < 45 ? 'var(--ink)' : '#000',
   }
 }
 
@@ -255,9 +255,9 @@ export function MonthsByYear({ years, metric, today, day, energy, waiting, onSel
                         style={heat(metric, value, most)}
                         className={cx(
                           'block min-h-11 w-full rounded-md px-1 font-medium tabular-nums transition duration-150 ease-out-soft',
-                          'hover:shadow-[inset_0_0_0_2px_var(--color-glass-ink)] active:scale-95',
-                          'focus-visible:shadow-[inset_0_0_0_5px_var(--color-glass)] focus-visible:outline-offset-[-3px]',
-                          'aria-pressed:shadow-[inset_0_0_0_5px_var(--color-glass)] aria-pressed:outline-3 aria-pressed:outline-offset-[-3px] aria-pressed:outline-glass-ink',
+                          'hover:shadow-[inset_0_0_0_2px_var(--ink)] active:scale-95',
+                          'focus-visible:shadow-[inset_0_0_0_5px_var(--page)] focus-visible:outline-offset-[-3px]',
+                          'aria-pressed:shadow-[inset_0_0_0_5px_var(--page)] aria-pressed:outline-3 aria-pressed:outline-offset-[-3px] aria-pressed:outline-ink',
                         )}
                         aria-pressed={zoomed === monthKey(year, i)}
                         onClick={() => {

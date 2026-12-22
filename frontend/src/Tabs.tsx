@@ -51,8 +51,8 @@ export function Tabs<T extends string>({ label, tabs, active, onChange, children
               tabIndex={key === active ? 0 : -1}
               onClick={() => onChange(key)}
               className={cx(
-                'min-h-11 rounded-t-md whitespace-nowrap transition-colors duration-200 focus-visible:outline-offset-[-3px] max-sm:text-[0.9375rem]',
-                key === active ? 'font-semibold text-ink' : 'text-ink-2 hover:text-ink',
+                'min-h-12 rounded-t-md whitespace-nowrap transition-colors duration-200 focus-visible:outline-offset-[-3px] max-sm:text-[0.9375rem]',
+                key === active ? 'font-bold text-ink' : 'font-medium text-ink-2 hover:text-ink',
               )}
             >
               {name}
@@ -61,7 +61,7 @@ export function Tabs<T extends string>({ label, tabs, active, onChange, children
           {box && (
             <span
               aria-hidden="true"
-              className="absolute -bottom-px h-[3px] rounded-full bg-ink transition-[left,width] duration-300 ease-out-soft"
+              className="absolute -bottom-px h-[3px] rounded-full bg-produced transition-[left,width] duration-300 ease-out-expo"
               style={{ left: box.left, width: box.width }}
             />
           )}

@@ -1,7 +1,7 @@
 import { memo, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { kwh, type Day, type Metric } from './api'
 import { addDays, dayOfYear, daysInYear, MONTHS, monthTotals, shortDate } from './dates'
-import { cx, glass, heading } from './styles'
+import { cx, heading } from './styles'
 
 const BAR_FILL = { produced: 'fill-produced', consumed: 'fill-consumed' } as Record<Metric, string>
 
@@ -86,19 +86,19 @@ export function Year({ year, days, metric, best, selected, hovered, onHover, onS
 
   return (
     <section
-      className="grid gap-1.5 md:grid-cols-[6.5rem_minmax(0,1fr)] md:gap-0"
+      className="grid gap-2 md:grid-cols-[6.5rem_minmax(0,1fr)] md:gap-0"
       id={`year-${year}`}
       aria-label={year}
     >
-      <h2 className={cx('flex items-baseline justify-between text-xl leading-snug md:block md:pt-6', heading)}>
+      <h2 className={cx('flex items-baseline justify-between text-xl leading-snug md:block md:pt-7', heading)}>
         {year}{' '}
-        <span className="font-sans text-base font-normal text-ink-2 tabular-nums md:block">
+        <span className="text-base font-normal tracking-normal text-ink-2 tabular-nums md:block">
           {Math.round(total).toLocaleString('en')} kWh
         </span>
       </h2>
-      <div className={cx(glass, 'overflow-hidden rounded-2xl')}>
+      <div className="min-w-0">
         <div
-          className="strip relative h-30 cursor-pointer touch-pan-y px-0 pt-7 md:h-34"
+          className="strip relative h-30 cursor-pointer touch-pan-y rounded-t-xl bg-well px-0 pt-7 md:h-34"
           role="slider"
           tabIndex={0}
           aria-label={`Day in ${year}`}
@@ -120,18 +120,18 @@ export function Year({ year, days, metric, best, selected, hovered, onHover, onS
           <Bars days={days} metric={metric} best={best} length={length} />
           {children && (
             <i
-              className="pointer-events-none absolute inset-y-0 top-4 -ml-px w-0.5 bg-glass-ink transition-[left] duration-300 ease-out-soft before:absolute before:top-0 before:-left-1 before:size-2.5 before:rounded-full before:bg-inherit"
+              className="pointer-events-none absolute inset-y-0 top-4 -ml-px w-0.5 bg-ink transition-[left] duration-300 ease-out-expo before:absolute before:top-0 before:-left-1 before:size-2.5 before:rounded-full before:bg-inherit"
               style={{ left: center(selected) }}
             />
           )}
           {pointed && (
             <>
               <i
-                className="pointer-events-none absolute inset-y-0 top-6 -ml-px w-0.5 bg-glass-ink/55"
+                className="pointer-events-none absolute inset-y-0 top-6 -ml-px w-0.5 bg-ink/45"
                 style={{ left: center(pointed) }}
               />
               <p
-                className="pointer-events-none absolute top-0.5 rounded-md bg-glass-ink px-2 text-sm font-semibold whitespace-nowrap text-glass"
+                className="pointer-events-none absolute top-0.5 rounded-md bg-ink px-2 text-sm font-semibold whitespace-nowrap text-page"
                 style={{ left: center(pointed), translate: `-${center(pointed)} 0` }}
               >
                 {describe(pointed)}
@@ -139,13 +139,13 @@ export function Year({ year, days, metric, best, selected, hovered, onHover, onS
             </>
           )}
         </div>
-        <ol className="grid grid-cols-[31fr_28fr_31fr_30fr_31fr_30fr_31fr_31fr_30fr_31fr_30fr_31fr] border-t border-glass-line tabular-nums">
+        <ol className="grid grid-cols-[31fr_28fr_31fr_30fr_31fr_30fr_31fr_31fr_30fr_31fr_30fr_31fr] border-t border-ink/25 tabular-nums">
           {MONTHS.map((month, i) => (
             <li
               key={month}
-              className="pt-1.5 pb-2 text-center leading-tight sm:border-l sm:border-glass-line sm:pl-1.5 sm:text-left sm:first:border-l-0"
+              className="pt-1.5 pb-2 text-center leading-tight sm:border-l sm:border-line sm:pl-1.5 sm:text-left sm:first:border-l-0"
             >
-              <span className="block text-sm text-glass-ink-2 max-[28rem]:text-[length:0px] max-[28rem]:first-letter:text-xs">
+              <span className="block text-sm text-ink-2 max-[28rem]:text-[length:0px] max-[28rem]:first-letter:text-xs">
                 {month}
               </span>
               {months[i] != null && (

@@ -14,23 +14,23 @@ function Split({ title, parts }: { title: string; parts: Part[] }) {
   if (total <= 0) return null
   return (
     <section>
-      <h3 className="mb-2 text-[1.0625rem] font-semibold">{title}</h3>
-      <div className="flex h-4 gap-0.5" aria-hidden="true">
+      <h3 className="mb-3 text-lg font-bold tracking-[-0.01em]">{title}</h3>
+      <div className="flex h-3 gap-1" aria-hidden="true">
         {parts.map(
           (part) =>
             part.value > 0 && (
               <span
                 key={part.name}
-                className={`${METRIC_BG[part.color]} min-w-0.5 basis-0 rounded-[5px] transition-[flex-grow] duration-700 ease-out-soft`}
+                className={`${METRIC_BG[part.color]} min-w-0.5 basis-0 rounded-full transition-[flex-grow] duration-700 ease-out-expo`}
                 style={{ flexGrow: risen ? part.value / total : 1 }}
               />
             ),
         )}
       </div>
-      <ul className="mt-2">
+      <ul className="mt-3 grid gap-1">
         {parts.map((part) => (
           <li key={part.name} className="grid grid-cols-[auto_1fr_auto_5.5rem] items-center tabular-nums">
-            <i className={`mr-2 size-3 rounded-[3px] ${METRIC_BG[part.color]}`} />
+            <i className={`mr-2.5 size-2.5 rounded-full ${METRIC_BG[part.color]}`} />
             <span>{part.name}</span>
             <strong className="font-semibold">{Math.round((part.value / total) * 100)}%</strong>
             <span className={`${quietClass} text-right`}>{kwh(part.value)}</span>
