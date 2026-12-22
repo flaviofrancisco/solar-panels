@@ -1,5 +1,8 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { kwh, type Energy, type Metric } from './api'
+import { TableDetails } from './ui'
+import { useChartMotion } from './hooks'
+import { quietClass, tableClass, tipClass } from './styles'
 
 interface Row {
   hour: number
@@ -18,7 +21,7 @@ function HourTip({ active, payload }: TipProps) {
   const row = payload?.[0]?.payload
   if (!active || row?.value == null) return null
   return (
-    <div className="tip">
+    <div className={tipClass}>
       <p>{span(row.hour)}</p>
       <p>
         <strong>{kwh(row.value)}</strong>
@@ -29,15 +32,16 @@ function HourTip({ active, payload }: TipProps) {
 
 /** Energy in each hour of one day. */
 export function HourChart({ energy, metric }: { energy: Energy; metric: Metric }) {
+  const motion = useChartMotion()
   const values = energy.hours?.[metric] ?? []
   if (values.every((value) => value == null)) {
-    return <p className="quiet">Your system sent no data on this day.</p>
+    return <p className={quietClass}>Your system sent no data on this day.</p>
   }
   const rows: Row[] = Array.from({ length: 24 }, (_, hour) => ({ hour, value: values[hour] ?? null }))
 
   return (
     <>
-      <div className="plot">
+      <div className="plot h-60 lg:h-80">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} margin={{ top: 8, right: 0, bottom: 0, left: 0 }} barCategoryGap="12%">
             <CartesianGrid vertical={false} stroke="var(--grid)" />
@@ -64,14 +68,12 @@ export function HourChart({ energy, metric }: { energy: Energy; metric: Metric }
               cursor={{ fill: 'var(--grid)', fillOpacity: 0.5, stroke: 'none' }}
               content={<HourTip />}
             />
-            <Bar dataKey="value" fill={`var(--${metric})`} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+            <Bar dataKey="value" fill={`var(--color-${metric})`} radius={[4, 4, 0, 0]} {...motion} />
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <details>
-        <summary>Show as table</summary>
-        <div className="scroll">
-          <table>
+      <TableDetails>
+          <table className={tableClass}>
             <thead>
               <tr>
                 <th scope="col">Hour</th>
@@ -90,8 +92,7 @@ export function HourChart({ energy, metric }: { energy: Energy; metric: Metric }
               )}
             </tbody>
           </table>
-        </div>
-      </details>
+      </TableDetails>
     </>
   )
 }

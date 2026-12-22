@@ -10,6 +10,9 @@ import {
   YAxis,
 } from 'recharts'
 import { watts, type Energy, type Metric } from './api'
+import { TableDetails } from './ui'
+import { useChartMotion } from './hooks'
+import { METRIC_BG, cx, quietClass, tableClass, tipClass } from './styles'
 
 const SHOWN: { key: Metric; name: string }[] = [
   { key: 'produced', name: 'Produced' },
@@ -45,11 +48,11 @@ function Tip({ active, payload, shown, unit }: TipProps) {
   const row = payload?.[0]?.payload
   if (!active || !row) return null
   return (
-    <div className="tip">
+    <div className={tipClass}>
       <p>{row.label}</p>
       {shown.map(({ key, name }) => (
-        <p key={key} className="tip-row">
-          <i className={`key-line ${key}`} />
+        <p key={key}>
+          <i className={`mr-2 inline-block h-[3px] w-4 rounded-full align-middle ${METRIC_BG[key]}`} />
           <strong>{format(row[key], unit)}</strong> {name.toLowerCase()}
         </p>
       ))}
@@ -58,11 +61,12 @@ function Tip({ active, payload, shown, unit }: TipProps) {
 }
 
 export function EnergyChart({ energy }: { energy: Energy }) {
+  const motion = useChartMotion()
   const shown = SHOWN.filter(({ key }) => energy.series[key]?.length)
   const isPower = energy.unit === 'W'
 
   if (!shown.length || !energy.labels.length) {
-    return <p className="quiet">Your system sent no data on this day.</p>
+    return <p className={quietClass}>Your system sent no data on this day.</p>
   }
 
   const rows: Row[] = energy.labels.map((label, i) => ({
@@ -77,16 +81,27 @@ export function EnergyChart({ energy }: { energy: Energy }) {
   return (
     <>
       {shown.length > 1 && (
-        <ul className="legend">
+        <ul className="mb-2 flex gap-5 text-ink-2">
           {shown.map(({ key, name }) => (
             <li key={key}>
-              <i className={`${isPower ? 'key-line' : 'key-box'} ${key}`} />
+              <i className={cx('mr-2 inline-block rounded-[3px] align-middle', isPower ? 'h-[3px] w-4' : 'size-3', METRIC_BG[key])} />
               {name}
             </li>
           ))}
         </ul>
       )}
-      <div className="plot">
+      {/* Outside the chart, because Recharts copies its children without their styles. */}
+      <svg className="absolute size-0" aria-hidden="true">
+        <defs>
+          {shown.map(({ key }) => (
+            <linearGradient key={key} id={`fade-${key}`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" style={{ stopColor: `var(--color-${key})`, stopOpacity: 0.3 }} />
+              <stop offset="100%" style={{ stopColor: `var(--color-${key})`, stopOpacity: 0.02 }} />
+            </linearGradient>
+          ))}
+        </defs>
+      </svg>
+      <div className="plot h-60 lg:h-80">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows} margin={{ top: 8, right: 24, bottom: 0, left: 0 }} barGap={2}>
             <CartesianGrid vertical={false} stroke="var(--grid)" />
@@ -121,13 +136,13 @@ export function EnergyChart({ energy }: { energy: Energy }) {
               content={<Tip shown={shown} unit={energy.unit} />}
             />
             {shown.map(({ key, name }) => {
-              const common = { dataKey: key, name, isAnimationActive: false } as const
-              const color = `var(--${key})`
+              const common = { dataKey: key, name, ...motion } as const
+              const color = `var(--color-${key})`
               if (!isPower) {
                 return <Bar key={key} {...common} fill={color} maxBarSize={24} radius={[4, 4, 0, 0]} />
               }
               return key === 'produced' ? (
-                <Area key={key} {...common} stroke={color} strokeWidth={2} fill={color} fillOpacity={0.12} />
+                <Area key={key} {...common} stroke={color} strokeWidth={2} fill={`url(#fade-${key})`} />
               ) : (
                 <Line key={key} {...common} stroke={color} strokeWidth={2} dot={false} />
               )
@@ -135,10 +150,8 @@ export function EnergyChart({ energy }: { energy: Energy }) {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <details>
-        <summary>Show as table</summary>
-        <div className="scroll">
-          <table>
+      <TableDetails>
+          <table className={tableClass}>
             <thead>
               <tr>
                 <th scope="col">Time</th>
@@ -158,8 +171,7 @@ export function EnergyChart({ energy }: { energy: Energy }) {
               ))}
             </tbody>
           </table>
-        </div>
-      </details>
+      </TableDetails>
     </>
   )
 }

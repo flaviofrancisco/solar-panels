@@ -4,6 +4,22 @@ import { amount, kwh, type Day, type Energy, type Metric, type Result } from './
 import { dayAndMonth, MONTH_NAMES, MONTHS, monthTotals } from './dates'
 import { DayHours, type DayTab } from './DayHours'
 import { MonthDays } from './MonthDays'
+import { useChartMotion, useRisen } from './hooks'
+import { METRIC_BG, cx, glass, heading, quietClass, tableClass, tipClass } from './styles'
+
+const viewClass = cx(glass, 'grid gap-4 rounded-3xl p-4 sm:p-6')
+const stickyCell = 'sticky left-0 z-[1] bg-glass pr-3! text-left!'
+
+/** A bar that grows to `width` percent once it appears. */
+function Grow({ className, width }: { className: string; width: number }) {
+  const risen = useRisen()
+  return (
+    <i
+      className={cx(className, 'transition-[width] duration-700 ease-out-soft')}
+      style={{ width: `${risen ? width : 0}%` }}
+    />
+  )
+}
 
 interface Props {
   /** Newest year first, as the day view shows them. */
@@ -18,7 +34,7 @@ const round = (value: number) => Math.round(value).toLocaleString('en')
 /** The newest year has the full color and older years fade, so the order is visible. */
 const shade = (metric: Metric, index: number, count: number) => {
   const strength = count < 2 ? 100 : 45 + (55 * index) / (count - 1)
-  return `color-mix(in oklab, var(--${metric}) ${strength}%, var(--glass))`
+  return `color-mix(in oklab, var(--color-${metric}) ${strength}%, var(--color-glass))`
 }
 
 /**
@@ -28,7 +44,7 @@ const shade = (metric: Metric, index: number, count: number) => {
 const heat = (metric: Metric, value: number, most: number) => {
   const strength = Math.round(8 + 92 * (value / most))
   return {
-    background: `color-mix(in oklab, var(--${metric}) ${strength}%, var(--glass))`,
+    background: `color-mix(in oklab, var(--color-${metric}) ${strength}%, var(--color-glass))`,
     color: strength < (metric === 'produced' ? 51 : 66) ? '#fff' : '#000',
   }
 }
@@ -43,13 +59,13 @@ function MonthTip({ active, payload, series }: TipProps) {
   const month = payload?.[0]?.payload?.month
   if (!active || month === undefined) return null
   return (
-    <div className="tip">
+    <div className={tipClass}>
       <p>{MONTH_NAMES[month]}</p>
       {series.map(({ year, months, color }) => {
         const value = months[month]
         return (
           <p key={year}>
-            <i className="key-box" style={{ background: color }} />
+            <i className="mr-2 inline-block size-3 rounded-[3px] align-middle" style={{ background: color }} />
             <strong>{value == null ? 'No data' : kwh(value)}</strong> in {year}
           </p>
         )
@@ -85,6 +101,7 @@ interface MonthsProps extends Props {
 }
 
 export function MonthsByYear({ years, metric, today, day, energy, waiting, onSelectDay }: MonthsProps) {
+  const motion = useChartMotion()
   /** The month whose days are shown, as "YYYY-MM". */
   const [zoomed, setZoomed] = useState<string | null>(null)
   /** Whether the hours of the selected day are shown instead of the month. */
@@ -115,7 +132,7 @@ export function MonthsByYear({ years, metric, today, day, energy, waiting, onSel
   const missing = years.flatMap(([, days]) => days).filter((row) => row[metric] == null && row.date !== today)
 
   return (
-    <div className="glass view">
+    <div className={viewClass}>
       {zoomed && dayOpen ? (
         <DayHours
           day={day}
@@ -148,22 +165,22 @@ export function MonthsByYear({ years, metric, today, day, energy, waiting, onSel
         />
       ) : (
         <>
-          <ul className="legend">
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-ink-2">
             {series.map(({ year, color }) => (
               <li key={year}>
-                <i className="key-box" style={{ background: color }} />
+                <i className="mr-2 inline-block size-3 rounded-[3px] align-middle" style={{ background: color }} />
                 {year}
               </li>
             ))}
           </ul>
-          <div className="plot">
+          <div className="plot h-[clamp(16rem,42vh,26rem)]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={rows}
                 margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
                 barGap={2}
                 barCategoryGap="18%"
-                className="zoomable"
+                className="cursor-pointer"
                 onClick={({ activeTooltipIndex }) => {
                   if (activeTooltipIndex != null) zoomNewest(Number(activeTooltipIndex))
                 }}
@@ -193,7 +210,7 @@ export function MonthsByYear({ years, metric, today, day, energy, waiting, onSel
                     fill={color}
                     maxBarSize={24}
                     radius={[3, 3, 0, 0]}
-                    isAnimationActive={false}
+                    {...motion}
                     onClick={(_, month, event) => {
                       event.stopPropagation()
                       setZoomed(monthKey(year, month))
@@ -203,14 +220,20 @@ export function MonthsByYear({ years, metric, today, day, energy, waiting, onSel
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="quiet">Select a month to see its days.</p>
+          <p className={quietClass}>Select a month to see its days.</p>
         </>
       )}
-      <div className="scroll">
-        <table className="by-month">
+      <div className="overflow-x-auto">
+        <table
+          className={cx(
+            tableClass,
+            'min-w-[44rem] border-separate border-spacing-0.5 [&_:is(th,td)]:p-0 [&_:is(th,td)]:text-center',
+            '[&_:is(th,td):last-child]:pl-3 [&_:is(th,td):last-child]:text-right [&_td:last-child]:font-semibold [&_tbody_th]:font-semibold',
+          )}
+        >
           <thead>
             <tr>
-              <th scope="col">kWh</th>
+              <th scope="col" className={stickyCell}>kWh</th>
               {MONTHS.map((month) => (
                 <th scope="col" key={month}>
                   {month}
@@ -222,7 +245,7 @@ export function MonthsByYear({ years, metric, today, day, energy, waiting, onSel
           <tbody>
             {[...series].reverse().map(({ year, months }) => (
               <tr key={year}>
-                <th scope="row">{year}</th>
+                <th scope="row" className={stickyCell}>{year}</th>
                 {months.map((value, i) => (
                   <td key={MONTHS[i]}>
                     {value != null && (
@@ -230,6 +253,12 @@ export function MonthsByYear({ years, metric, today, day, energy, waiting, onSel
                         id={`month-${monthKey(year, i)}`}
                         aria-label={`${MONTH_NAMES[i]} ${year}, ${round(value)} kWh, show days`}
                         style={heat(metric, value, most)}
+                        className={cx(
+                          'block min-h-11 w-full rounded-md px-1 font-medium tabular-nums transition duration-150 ease-out-soft',
+                          'hover:shadow-[inset_0_0_0_2px_var(--color-glass-ink)] active:scale-95',
+                          'focus-visible:shadow-[inset_0_0_0_5px_var(--color-glass)] focus-visible:outline-offset-[-3px]',
+                          'aria-pressed:shadow-[inset_0_0_0_5px_var(--color-glass)] aria-pressed:outline-3 aria-pressed:outline-offset-[-3px] aria-pressed:outline-glass-ink',
+                        )}
                         aria-pressed={zoomed === monthKey(year, i)}
                         onClick={() => {
                           setZoomed(monthKey(year, i))
@@ -247,7 +276,7 @@ export function MonthsByYear({ years, metric, today, day, energy, waiting, onSel
           </tbody>
         </table>
       </div>
-      {missing.length > 0 && <p className="quiet">{describeMissing(missing)}</p>}
+      {missing.length > 0 && <p className={quietClass}>{describeMissing(missing)}</p>}
     </div>
   )
 }
@@ -281,19 +310,19 @@ export function YearByYear({ years, metric, today }: Props) {
   const most = Math.max(...rows.map((row) => row.total), 1)
 
   return (
-    <div className="glass view">
-      <div className="scroll">
-        <table className="by-year">
+    <div className={viewClass}>
+      <div className="overflow-x-auto">
+        <table className={cx(tableClass, '[&_:is(th,td)]:py-3')}>
           <thead>
             <tr>
               <th scope="col">Year</th>
-              <th scope="col" colSpan={2}>
+              <th scope="col" colSpan={2} className="pl-6">
                 kWh
               </th>
-              <th scope="col" className="extra">
+              <th scope="col" className="pl-6 max-sm:hidden">
                 Best month
               </th>
-              <th scope="col" className="extra">
+              <th scope="col" className="pr-0 text-right max-sm:hidden">
                 Days with data
               </th>
             </tr>
@@ -302,17 +331,17 @@ export function YearByYear({ years, metric, today }: Props) {
             {rows.map(({ year, note, total, best, reported }) => (
               <tr key={year}>
                 <th scope="row">
-                  <strong>{year}</strong>
-                  {note && <span>{note}</span>}
+                  <strong className={cx(heading, 'text-xl')}>{year}</strong>
+                  {note && <span className="block text-ink-2 max-sm:whitespace-normal">{note}</span>}
                 </th>
-                <td className="track">
-                  <i className={metric} style={{ width: `${(total / most) * 100}%` }} />
+                <td className="w-[55%] pl-6">
+                  <Grow className={cx('block h-6 rounded-r-md', METRIC_BG[metric])} width={(total / most) * 100} />
                 </td>
-                <td>
-                  <strong>{round(total)}</strong>
+                <td className="text-right">
+                  <strong className={cx(heading, 'text-xl')}>{round(total)}</strong>
                 </td>
-                <td className="extra">{best}</td>
-                <td className="extra">{reported}</td>
+                <td className="pl-6 max-sm:hidden">{best}</td>
+                <td className="pr-0 text-right max-sm:hidden">{reported}</td>
               </tr>
             ))}
           </tbody>

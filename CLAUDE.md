@@ -60,12 +60,14 @@ A request flows through `main.py` (routes) → `service.py` (`SolarService`) →
 `App.tsx` holds all state: selected view (home, days, months, years; kept in the address as `#days` etc.), day, details tab, metric and refresh counter. `useApi` in `api.ts` loads a path, or nothing when it is null, and keeps the previous data while loading. Raising `refresh` adds `refresh=true` to one request only.
 
 - `/api/days` (every day since installation) feeds the bars, month totals, headline and "usually" comparison. Only the selected day's power and panels are loaded separately, after a short delay so that skimming through days doesn't cost requests. Panels load only when their tab is open.
-- `Home.tsx` is the main page. It always shows production. The sun in `Sky.tsx` follows the last reading as a share of the capacity. It loads today's energy, which the views share, so it adds no requests.
+- `Home.tsx` is the main page. It always shows production. The sun in `Sky.tsx` follows the last reading as a share of the capacity, and moves along an arc from sunrise to sunset (the registered `--t` property in `index.css`, which the browser can animate). It loads today's energy, which the views share, so it adds no requests.
 - `Comparisons.tsx` has the two views that compare years. The table of months is a heat map on one scale for all years. Selecting a month there opens its days (`MonthDays.tsx`), and a day there opens its hours and power curve (`DayHours.tsx`). Opening a day selects it in `App.tsx`, which loads its energy as usual. The rest only uses `/api/days`, so it costs no requests.
 - `Year.tsx` is one row per year, and the bars are also the day picker (a `slider` with keyboard and touch support). All years share one scale and calendar so they can be compared.
 - `useSteadyYear` corrects the scroll position when the details move to another year, so the clicked row stays in place.
 - Dates are ISO strings handled in UTC through `dates.ts`. "Today" comes from the backend, in the system's time zone.
-- `index.css`: the dark blue `--glass` areas look the same in light and dark mode, only the page around them changes. Each metric has one fixed color (`--produced`, `--consumed`, `--exported`, `--imported`).
+- Styling is Tailwind CSS v4. `index.css` holds the theme and the few rules utilities can't express. The dark blue glass areas (`glass` in `styles.ts`) look the same in light and dark mode, only the page around them changes. Inside them `--ink`, `--ink-2` and `--line` switch to the glass colors, so the same classes work on both. Each metric has one fixed color (`bg-produced`, `bg-consumed`, `bg-exported`, `bg-imported`; `var(--color-produced)` etc. in charts).
+- `styles.ts` has shared class strings, `hooks.ts` the shared hooks, `ui.tsx` the shared components. Table defaults (`data-table`) are in the components layer, so any utility on a cell overrides them.
+- Motion follows `prefers-reduced-motion`: CSS through `motion-safe:`, charts through `useChartMotion`. Changing page uses a view transition (`useView` in `App.tsx`).
 
 ## Network access
 

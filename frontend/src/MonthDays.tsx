@@ -1,6 +1,9 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { kwh, type Day, type Metric } from './api'
 import { fullDate, MONTH_NAMES } from './dates'
+import { Button, Icon, TableDetails } from './ui'
+import { useChartMotion } from './hooks'
+import { headClass, headSub, headTitle, linkClass, quietClass, tableClass, tipClass } from './styles'
 
 interface Row {
   day: number
@@ -21,7 +24,7 @@ function DayTip({ active, payload, month, today }: TipProps) {
   if (!active || !row || row.value === undefined) return null
   const date = `${month}-${String(row.day).padStart(2, '0')}`
   return (
-    <div className="tip">
+    <div className={tipClass}>
       <p>{fullDate(date)}</p>
       <p>
         <strong>{row.value === null ? 'No data' : kwh(row.value)}</strong>
@@ -52,6 +55,7 @@ interface Props {
 
 /** The days of one month. The scale fits this month in all years, so the same month can be compared. */
 export function MonthDays({ month, days, metric, today, onChange, onSelectDay, onClose }: Props) {
+  const motion = useChartMotion()
   const months = [...new Set(days.map((row) => row.date.slice(0, 7)))]
   const index = months.indexOf(month)
   const shown = days.filter((row) => row.date.startsWith(month))
@@ -76,36 +80,39 @@ export function MonthDays({ month, days, metric, today, onChange, onSelectDay, o
 
   return (
     <>
-      <div className="month-head">
-        <button onClick={onClose}>‹ All months</button>
-        <h2 aria-live="polite">
+      <div className={headClass}>
+        <Button onClick={onClose} className="bg-transparent">
+          <Icon name="left" className="-ml-1 size-4" /> All months
+        </Button>
+        <h2 aria-live="polite" className={headTitle}>
           {MONTH_NAMES[number - 1]} {year}
-          <span>
+          <span className={headSub}>
             {reported.length
               ? `${kwh(total)}, ${kwh(total / reported.length)} a day on average`
               : 'No data'}
           </span>
         </h2>
-        <div className="group" role="group" aria-label="Month">
-          <button aria-label="Previous month" disabled={index <= 0} onClick={() => onChange(months[index - 1])}>
-            ‹
-          </button>
-          <button
+        <div className="flex gap-1" role="group" aria-label="Month">
+          <Button aria-label="Previous month" className="bg-transparent px-3" disabled={index <= 0} onClick={() => onChange(months[index - 1])}>
+            <Icon name="left" />
+          </Button>
+          <Button
+            className="bg-transparent px-3"
             aria-label="Next month"
             disabled={index >= months.length - 1}
             onClick={() => onChange(months[index + 1])}
           >
-            ›
-          </button>
+            <Icon name="right" />
+          </Button>
         </div>
       </div>
-      <div className="plot">
+      <div className="plot h-[clamp(16rem,42vh,26rem)]">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
             data={rows}
             margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
             barCategoryGap="12%"
-            className="zoomable"
+            className="cursor-pointer"
             onClick={({ activeTooltipIndex }) => {
               const row = activeTooltipIndex == null ? undefined : rows[Number(activeTooltipIndex)]
               if (row?.value != null) onSelectDay(`${month}-${String(row.day).padStart(2, '0')}`)
@@ -134,16 +141,14 @@ export function MonthDays({ month, days, metric, today, onChange, onSelectDay, o
               cursor={{ fill: 'var(--grid)', fillOpacity: 0.5, stroke: 'none' }}
               content={<DayTip month={month} today={today} />}
             />
-            <Bar dataKey="value" stackId="day" fill={`var(--${metric})`} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-            <Bar dataKey="gap" stackId="day" fill="var(--grid)" isAnimationActive={false} />
+            <Bar dataKey="value" stackId="day" fill={`var(--color-${metric})`} radius={[3, 3, 0, 0]} {...motion} />
+            <Bar dataKey="gap" stackId="day" fill="var(--grid)" {...motion} />
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <p className="quiet">Select a day to see its hours.</p>
-      <details>
-        <summary>Show as table</summary>
-        <div className="scroll">
-          <table>
+      <p className={quietClass}>Select a day to see its hours.</p>
+      <TableDetails>
+          <table className={tableClass}>
             <thead>
               <tr>
                 <th scope="col">Day</th>
@@ -157,7 +162,7 @@ export function MonthDays({ month, days, metric, today, onChange, onSelectDay, o
                     {row[metric] == null ? (
                       fullDate(row.date)
                     ) : (
-                      <button className="link" onClick={() => onSelectDay(row.date)}>
+                      <button className={linkClass} onClick={() => onSelectDay(row.date)}>
                         {fullDate(row.date)}
                       </button>
                     )}
@@ -167,8 +172,7 @@ export function MonthDays({ month, days, metric, today, onChange, onSelectDay, o
               ))}
             </tbody>
           </table>
-        </div>
-      </details>
+      </TableDetails>
     </>
   )
 }

@@ -1,6 +1,9 @@
 import { memo, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { kwh, type Day, type Metric } from './api'
 import { addDays, dayOfYear, daysInYear, MONTHS, monthTotals, shortDate } from './dates'
+import { cx, glass, heading } from './styles'
+
+const BAR_FILL = { produced: 'fill-produced', consumed: 'fill-consumed' } as Record<Metric, string>
 
 const Bars = memo(function Bars({ days, metric, best, length }: {
   days: Day[]
@@ -9,14 +12,14 @@ const Bars = memo(function Bars({ days, metric, best, length }: {
   length: number
 }) {
   return (
-    <svg viewBox={`0 0 ${length} 100`} preserveAspectRatio="none" aria-hidden="true">
+    <svg className="block size-full" viewBox={`0 0 ${length} 100`} preserveAspectRatio="none" aria-hidden="true">
       {days.map((row) => {
         const x = dayOfYear(row.date)
         const value = row[metric]
         if (value == null) return <rect key={row.date} className="gap" x={x} y={0} width={1.02} height={100} />
         const height = (value / best) * 100
         return (
-          <rect key={row.date} className={`bar ${metric}`} x={x + 0.1} y={100 - height} width={0.8} height={height} />
+          <rect key={row.date} className={cx('strip-bar', BAR_FILL[metric] ?? 'fill-produced')} x={x + 0.1} y={100 - height} width={0.8} height={height} />
         )
       })}
     </svg>
@@ -82,13 +85,20 @@ export function Year({ year, days, metric, best, selected, hovered, onHover, onS
   }
 
   return (
-    <section className="year" id={`year-${year}`} aria-label={year}>
-      <h2>
-        {year} <span>{Math.round(total).toLocaleString('en')} kWh</span>
+    <section
+      className="grid gap-1.5 md:grid-cols-[6.5rem_minmax(0,1fr)] md:gap-0"
+      id={`year-${year}`}
+      aria-label={year}
+    >
+      <h2 className={cx('flex items-baseline justify-between text-xl leading-snug md:block md:pt-6', heading)}>
+        {year}{' '}
+        <span className="font-sans text-base font-normal text-ink-2 tabular-nums md:block">
+          {Math.round(total).toLocaleString('en')} kWh
+        </span>
       </h2>
-      <div className="glass">
+      <div className={cx(glass, 'overflow-hidden rounded-2xl')}>
         <div
-          className="strip"
+          className="strip relative h-30 cursor-pointer touch-pan-y px-0 pt-7 md:h-34"
           role="slider"
           tabIndex={0}
           aria-label={`Day in ${year}`}
@@ -108,21 +118,41 @@ export function Year({ year, days, metric, best, selected, hovered, onHover, onS
           onClick={(event) => onSelect(clamp(dayAt(event)))}
         >
           <Bars days={days} metric={metric} best={best} length={length} />
-          {children && <i className="marker" style={{ left: center(selected) }} />}
+          {children && (
+            <i
+              className="pointer-events-none absolute inset-y-0 top-4 -ml-px w-0.5 bg-glass-ink transition-[left] duration-300 ease-out-soft before:absolute before:top-0 before:-left-1 before:size-2.5 before:rounded-full before:bg-inherit"
+              style={{ left: center(selected) }}
+            />
+          )}
           {pointed && (
             <>
-              <i className="pointer" style={{ left: center(pointed) }} />
-              <p className="day-tip" style={{ left: center(pointed), translate: `-${center(pointed)} 0` }}>
+              <i
+                className="pointer-events-none absolute inset-y-0 top-6 -ml-px w-0.5 bg-glass-ink/55"
+                style={{ left: center(pointed) }}
+              />
+              <p
+                className="pointer-events-none absolute top-0.5 rounded-md bg-glass-ink px-2 text-sm font-semibold whitespace-nowrap text-glass"
+                style={{ left: center(pointed), translate: `-${center(pointed)} 0` }}
+              >
                 {describe(pointed)}
               </p>
             </>
           )}
         </div>
-        <ol className="months">
+        <ol className="grid grid-cols-[31fr_28fr_31fr_30fr_31fr_30fr_31fr_31fr_30fr_31fr_30fr_31fr] border-t border-glass-line tabular-nums">
           {MONTHS.map((month, i) => (
-            <li key={month}>
-              <span>{month}</span>
-              {months[i] != null && <strong>{Math.round(months[i])}</strong>}
+            <li
+              key={month}
+              className="pt-1.5 pb-2 text-center leading-tight sm:border-l sm:border-glass-line sm:pl-1.5 sm:text-left sm:first:border-l-0"
+            >
+              <span className="block text-sm text-glass-ink-2 max-[28rem]:text-[length:0px] max-[28rem]:first-letter:text-xs">
+                {month}
+              </span>
+              {months[i] != null && (
+                <strong className="text-[0.6875rem] font-normal min-[23rem]:text-xs min-[23rem]:font-medium sm:text-base">
+                  {Math.round(months[i])}
+                </strong>
+              )}
             </li>
           ))}
         </ol>

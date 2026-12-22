@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { kwh, useApi, type Day, type Energy, type Overview, type Panel, type Status } from './api'
 import { addDays, bestMonth, fullDate, plainDate, samePeriod, usual } from './dates'
 import { MonthsByYear, YearByYear } from './Comparisons'
@@ -9,6 +10,9 @@ import { Panels } from './Panels'
 import { Splits } from './Splits'
 import { Tabs } from './Tabs'
 import { Year } from './Year'
+import { Button, Icon, Light, Segmented } from './ui'
+import { useIndicator } from './hooks'
+import { controlClass, cx, heading, linkClass } from './styles'
 
 export type View = 'days' | 'months' | 'years'
 type Tab = 'power' | 'hours' | 'panels'
@@ -17,6 +21,12 @@ const VIEWS: { key: View; name: string }[] = [
   { key: 'days', name: 'Day by day' },
   { key: 'months', name: 'Months by year' },
   { key: 'years', name: 'Year by year' },
+]
+
+/** The pages in the header, with the short names of the bar at the bottom of phones. */
+const PAGES: { key: View | 'home'; name: string; short: string }[] = [
+  { key: 'home', name: 'Now', short: 'Now' },
+  ...VIEWS.map(({ key, name }) => ({ key, name, short: { days: 'Days', months: 'Months', years: 'Years' }[key] })),
 ]
 
 const TABS: { key: Tab; name: string }[] = [
@@ -61,7 +71,12 @@ function useView(): [View | 'home', (view: View | 'home') => void] {
   const read = () => VIEWS.find(({ key }) => location.hash === `#${key}`)?.key ?? 'home'
   const [view, setView] = useState<View | 'home'>(read)
   useEffect(() => {
-    const update = () => setView(read())
+    // The page fades to the next one where the browser can, with the header staying in place.
+    const update = () => {
+      const next = read()
+      if (!document.startViewTransition) return setView(next)
+      document.startViewTransition(() => flushSync(() => setView(next)))
+    }
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
@@ -83,20 +98,148 @@ function groupByYear(days: Day[]): [string, Day[]][] {
   return [...years].reverse()
 }
 
+
+const shell = 'mx-auto w-full max-w-[100rem] px-[clamp(0.875rem,2.45vw,2.5rem)]'
+
+/** A plain page for the setup and error messages, before the dashboard can open. */
+function Notice({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <main className={cx(shell, 'grid min-h-dvh place-items-center py-12')}>
+      <div className="grid w-full max-w-2xl justify-items-start gap-4 motion-safe:animate-enter">
+        <Logo className="size-10" />
+        {title && <h1 className={cx(heading, 'text-[clamp(1.75rem,1.3rem+1.4vw,2.5rem)] leading-tight text-balance')}>{title}</h1>}
+        {children}
+      </div>
+    </main>
+  )
+}
+
+function Logo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={cx('shrink-0', className)} aria-hidden="true">
+      <rect width="32" height="32" rx="9" fill="var(--color-glass)" />
+      <path d="M16 4v24M4 16h24" stroke="var(--color-glass-line)" strokeWidth="2" />
+      <circle cx="16" cy="16" r="6" fill="var(--color-produced)" />
+    </svg>
+  )
+}
+
 function Setup({ missing }: { missing: string[] }) {
   return (
-    <main className="setup">
-      <h1>Add {missing.join(' and ')} to connect your panels</h1>
+    <Notice title={`Add ${missing.join(' and ')} to connect your panels`}>
       <p>Open the .env file in the project folder and add:</p>
-      <pre>{missing.map((name) => `${name}=your value`).join('\n')}</pre>
+      <pre className="w-full rounded-2xl border border-line bg-control px-5 py-4 select-all">
+        {missing.map((name) => `${name}=your value`).join('\n')}
+      </pre>
       {missing.includes('SID') && (
         <p>SID is the ID of your solar system. Look for it on the account information page of the EMA app.</p>
       )}
       <p>If you use Docker, then run “docker compose up -d” to apply the change.</p>
-      <button onClick={() => location.reload()}>Check again</button>
+      <Button onClick={() => location.reload()}>Check again</Button>
+    </Notice>
+  )
+}
+
+/** Shapes in the size of the main page, while the system loads. */
+function Skeleton() {
+  const block = 'rounded-3xl bg-glass motion-safe:animate-pulse-soft'
+  return (
+    <main className={cx(shell, 'grid gap-4 py-6')} aria-busy="true">
+      <p role="status" className="sr-only">
+        Loading your system…
+      </p>
+      <div className="h-10 w-48 rounded-xl bg-line/60 motion-safe:animate-pulse-soft" />
+      <div className="grid gap-4 lg:grid-cols-[2fr_1fr] lg:grid-rows-2">
+        <div className={cx(block, 'h-[clamp(22rem,52vh,34rem)] rounded-[2rem] lg:row-span-2')} />
+        <div className={cx(block, 'h-40 lg:h-auto')} />
+        <div className={cx(block, 'h-40 lg:h-auto')} />
+      </div>
     </main>
   )
 }
+
+interface NavProps {
+  view: View | 'home'
+  short?: boolean
+}
+
+/** Links to the pages, with a thumb that slides to the open one. */
+function PageLinks({ view, short }: NavProps) {
+  const [ref, box] = useIndicator<HTMLDivElement>(view)
+  return (
+    <div
+      ref={ref}
+      className={cx('relative flex', short ? 'grid grid-cols-4 gap-1 p-1.5' : 'rounded-xl border border-line bg-control p-1')}
+    >
+      {box && (
+        <span
+          aria-hidden="true"
+          className={cx(
+            'absolute rounded-lg bg-ink transition-[left,width] duration-300 ease-out-soft',
+            short ? 'inset-y-1.5' : 'inset-y-1',
+          )}
+          style={{ left: box.left, width: box.width }}
+        />
+      )}
+      {PAGES.map(({ key, name, short: shortName }) => (
+        <a
+          key={key}
+          href={`#${key}`}
+          data-active={key === view}
+          aria-current={key === view ? 'page' : undefined}
+          className={cx(
+            'relative flex min-h-10 items-center justify-center rounded-lg px-3.5 font-medium whitespace-nowrap transition-colors duration-200',
+            short && 'min-h-12 text-[0.9375rem]',
+            key === view ? 'text-page' : 'text-ink-2 hover:text-ink',
+          )}
+        >
+          {short ? shortName : name}
+        </a>
+      ))}
+    </div>
+  )
+}
+
+interface HeaderProps {
+  view: View | 'home'
+  status: ReactNode
+  busy: boolean
+  onRefresh: () => void
+}
+
+function Header({ view, status, busy, onRefresh }: HeaderProps) {
+  return (
+    <>
+      <header className="site-header sticky top-0 z-30 border-b border-line/70 bg-page/80 backdrop-blur-xl backdrop-saturate-150">
+        <div className={cx(shell, 'flex min-h-16 items-center gap-4 py-2')}>
+          <a href="#home" className={cx(heading, 'mr-auto flex items-center gap-2.5 rounded-lg text-lg md:mr-2')}>
+            <Logo className="size-8" />
+            Solar panels
+          </a>
+          <nav aria-label="Pages" className="max-md:hidden">
+            <PageLinks view={view} />
+          </nav>
+          <p className="ml-auto text-sm text-ink-2 max-lg:hidden">{status}</p>
+          <Button onClick={onRefresh} disabled={busy} aria-label={busy ? 'Loading' : 'Refresh'} className="px-3">
+            <Icon name="refresh" className={cx('size-[1.125rem]', busy && 'motion-safe:animate-spin')} />
+            <span className="max-sm:hidden">{busy ? 'Loading…' : 'Refresh'}</span>
+          </Button>
+        </div>
+      </header>
+      <nav
+        aria-label="Pages"
+        className="tab-bar fixed inset-x-0 bottom-0 z-30 border-t border-line/70 bg-page/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 md:hidden"
+      >
+        <PageLinks view={view} short />
+      </nav>
+    </>
+  )
+}
+
+const alertClass = 'rounded-2xl border border-critical/35 bg-critical/10 px-4 py-3 font-semibold text-critical'
+const titleClass = 'grid gap-1 text-balance'
+const titleLabel = 'font-sans text-base font-normal text-ink-2'
+const titleText = cx(heading, 'text-[clamp(1.75rem,1.2rem+1.8vw,2.75rem)] leading-[1.1]')
 
 function Dashboard({ demo }: { demo: boolean }) {
   const [picked, setPicked] = useState<string | null>(null)
@@ -122,29 +265,27 @@ function Dashboard({ demo }: { demo: boolean }) {
   const years = useMemo(() => groupByYear(history.data ?? []), [history.data])
   const holdYear = useSteadyYear(day?.slice(0, 4))
 
-  // The button that changed the page is gone, so the focus moves to the new page's heading.
-  const wasHome = useRef(isHome)
-  useEffect(() => {
-    if (wasHome.current === isHome) return
-    wasHome.current = isHome
+  // A new page starts at the top. If the button that opened it is gone, the focus moves to its heading.
+  const lastView = useRef(view)
+  useLayoutEffect(() => {
+    if (lastView.current === view) return
+    lastView.current = view
     window.scrollTo({ top: 0, behavior: 'instant' })
-    document.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
-  }, [isHome])
+    const focused = document.activeElement
+    if (!focused || focused === document.body || !focused.isConnected) {
+      document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true })
+    }
+  }, [view])
 
   if (!overview.data || !history.data || !today || !day) {
     const error = overview.error ?? history.error
-    return (
-      <main className="setup">
-        {error ? (
-          <>
-            <h1>Can't load your system</h1>
-            <p role="alert">{error}</p>
-            <button onClick={() => setRefresh(refresh + 1)}>Try again</button>
-          </>
-        ) : (
-          <p role="status">Loading your system…</p>
-        )}
-      </main>
+    return error ? (
+      <Notice title="Can't load your system">
+        <p role="alert">{error}</p>
+        <Button onClick={() => setRefresh(refresh + 1)}>Try again</Button>
+      </Notice>
+    ) : (
+      <Skeleton />
     )
   }
 
@@ -166,6 +307,13 @@ function Dashboard({ demo }: { demo: boolean }) {
   const top = bestMonth(years, metric)
   const period = samePeriod(years, metric, today)
   const updateError = warning ?? overview.error ?? history.error
+  const stale = busy || waiting
+  const status = (
+    <Light tone={lightClass}>
+      {lightText}
+      {battery && `. Battery at ${battery.soc}%`}
+    </Light>
+  )
 
   function select(next: string) {
     const target = next >= today! ? today! : next < first ? first : next
@@ -174,79 +322,72 @@ function Dashboard({ demo }: { demo: boolean }) {
   }
 
   return (
-    <main>
-      {demo && (
-        <p className="demo">Demo mode: these numbers are made up. Remove DEMO=1 to see your panels.</p>
-      )}
+    <div className="min-h-dvh pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
+      <Header view={view} status={status} busy={busy} onRefresh={() => setRefresh(refresh + 1)} />
 
-      {isHome ? (
-        <>
-          {updateError && (
-            <p role="alert" className="alert">
-              Showing saved data, because the update failed. {updateError}
-            </p>
-          )}
-          <Home
-            overview={overview.data}
-            days={days}
-            refresh={refresh}
-            status={
-              <p className={`light ${lightClass}`}>
-                {lightText}
-                {battery && `. Battery at ${battery.soc}%`}
-              </p>
-            }
-            busy={busy}
-            onRefresh={() => setRefresh(refresh + 1)}
-            onOpen={setView}
-          />
-        </>
-      ) : (
-        <>
-          <button className="link home-link" onClick={() => setView('home')}>
-            ‹ Main page
-          </button>
-          <Tabs label="Compare" tabs={VIEWS} active={view} onChange={setView}>
-            <div className="top">
+      <main className={cx(shell, 'grid grid-cols-[minmax(0,1fr)] gap-6 pt-5 pb-8 sm:pt-7')}>
+        {demo && (
+          <p className="w-fit rounded-full bg-produced/25 px-4 py-1.5 text-sm font-semibold">
+            Demo mode: these numbers are made up. Remove DEMO=1 to see your panels.
+          </p>
+        )}
+        <p className="text-ink-2 lg:hidden">{status}</p>
+        {updateError && (
+          <p role="alert" className={alertClass}>
+            Showing saved data, because the update failed. {updateError}
+          </p>
+        )}
+
+        {isHome ? (
+          <Home overview={overview.data} days={days} refresh={refresh} busy={busy} onOpen={setView} />
+        ) : (
+          <>
+            <div className="grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
               {view === 'days' && (
-                <h1 aria-live="polite" tabIndex={-1}>
-                  <span>{day === today ? 'Today' : fullDate(day)}</span>{' '}
-                  {value == null ? 'No data' : `${kwh(value)} ${verb}${day === today ? ' so far' : ''}`}
+                <h1 aria-live="polite" tabIndex={-1} className={titleClass}>
+                  <span className={titleLabel}>{day === today ? 'Today' : fullDate(day)}</span>
+                  <span className={titleText}>
+                    {value == null ? 'No data' : `${kwh(value)} ${verb}${day === today ? ' so far' : ''}`}
+                  </span>
                 </h1>
               )}
               {view === 'months' && (
-                <h1 tabIndex={-1}>
-                  <span>Most {verb} in one month</span> {kwh(top.total)} in {top.name}
+                <h1 tabIndex={-1} className={titleClass}>
+                  <span className={titleLabel}>Most {verb} in one month</span>
+                  <span className={titleText}>
+                    {kwh(top.total)} in {top.name}
+                  </span>
                 </h1>
               )}
               {view === 'years' && (
-                <h1 tabIndex={-1}>
-                  <span>Since {plainDate(first)}</span> {Math.round(lifetime).toLocaleString('en')} kWh {verb}
+                <h1 tabIndex={-1} className={titleClass}>
+                  <span className={titleLabel}>Since {plainDate(first)}</span>
+                  <span className={titleText}>
+                    {Math.round(lifetime).toLocaleString('en')} kWh {verb}
+                  </span>
                 </h1>
               )}
-              <div className="tools">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-lg:order-1 lg:row-span-2">
                 {metered && (
-                  <div className="group" role="group" aria-label="Show">
-                    <button aria-pressed={metric === 'produced'} onClick={() => setMetric('produced')}>
-                      Produced
-                    </button>
-                    <button aria-pressed={metric === 'consumed'} onClick={() => setMetric('consumed')}>
-                      Used
-                    </button>
-                  </div>
+                  <Segmented
+                    label="Show"
+                    options={[
+                      { key: 'produced', name: 'Produced' },
+                      { key: 'consumed', name: 'Used' },
+                    ]}
+                    value={chosenMetric}
+                    onChange={setMetric}
+                  />
                 )}
                 {view === 'days' && (
-                  <div className="group" role="group" aria-label="Day">
-                    <button
-                      aria-label="Previous day"
-                      disabled={day <= first}
-                      onClick={() => select(addDays(day, -1))}
-                    >
-                      ‹
-                    </button>
+                  <div className="flex flex-wrap gap-1" role="group" aria-label="Day">
+                    <Button aria-label="Previous day" className="px-3" disabled={day <= first} onClick={() => select(addDays(day, -1))}>
+                      <Icon name="left" />
+                    </Button>
                     <input
                       type="date"
                       aria-label="Date"
+                      className={cx(controlClass, 'tabular-nums')}
                       value={day}
                       min={first}
                       max={today}
@@ -254,49 +395,34 @@ function Dashboard({ demo }: { demo: boolean }) {
                         if (event.target.value) select(event.target.value)
                       }}
                     />
-                    <button aria-label="Next day" disabled={day >= today} onClick={() => select(addDays(day, 1))}>
-                      ›
-                    </button>
-                    <button disabled={day === today} onClick={() => select(today)}>
+                    <Button aria-label="Next day" className="px-3" disabled={day >= today} onClick={() => select(addDays(day, 1))}>
+                      <Icon name="right" />
+                    </Button>
+                    <Button disabled={day === today} onClick={() => select(today)}>
                       Today
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
-              <p className="context">
+              <p className="max-w-[70ch] text-ink-2">
                 {view !== 'days' && period && (
-                <>
+                  <>
                     {period.year} so far: {kwh(period.now)}, {change(period.now, period.before)} the same period
                     in {period.previous}.
-                </>
+                  </>
                 )}
                 {view === 'days' && expected != null && <>Usually {kwh(expected)} around this date. </>}
                 {view === 'days' && best?.[metric] != null && best.date !== day && (
-                <>
+                  <>
                     The most in one day was {kwh(best[metric])}, on{' '}
-                    <button className="link" onClick={() => select(best.date)}>
+                    <button className={cx(linkClass, 'text-ink')} onClick={() => select(best.date)}>
                       {plainDate(best.date)}
                     </button>
                     .
-                </>
+                  </>
                 )}
               </p>
-              <div className="status">
-                <p className={`light ${lightClass}`}>
-                  {lightText}
-                  {battery && `. Battery at ${battery.soc}%`}
-                </p>
-                <button className="link" disabled={busy} onClick={() => setRefresh(refresh + 1)}>
-                  {busy ? 'Loading…' : 'Refresh'}
-                </button>
-              </div>
             </div>
-
-            {updateError && (
-              <p role="alert" className="alert">
-                Showing saved data, because the update failed. {updateError}
-              </p>
-            )}
 
             {view === 'months' && (
               <MonthsByYear
@@ -311,7 +437,7 @@ function Dashboard({ demo }: { demo: boolean }) {
             )}
             {view === 'years' && <YearByYear years={years} metric={metric} today={today} />}
             {view === 'days' && (
-              <div className="years">
+              <div className="grid gap-4">
                 {years.map(([year, rows]) => (
                   <Year
                     key={year}
@@ -325,29 +451,41 @@ function Dashboard({ demo }: { demo: boolean }) {
                     onSelect={select}
                   >
                     {day.startsWith(year) && (
-                      <div className={busy || waiting ? 'details stale' : 'details'} aria-busy={busy || waiting}>
-                        <Tabs label="Details of this day" tabs={TABS} active={tab} onChange={setTab}>
+                      <div
+                        className="grid min-h-96 grid-cols-[minmax(0,1fr)] content-start gap-6 border-t border-glass-line px-4 pt-5 pb-6 sm:px-6 motion-safe:animate-enter"
+                        aria-busy={stale}
+                      >
+                        <Tabs
+                          label="Details of this day"
+                          tabs={TABS}
+                          active={tab}
+                          onChange={setTab}
+                          // Tall enough for any tab, so switching doesn't move the years below.
+                          className={cx('min-h-[23.5rem] transition-opacity duration-300', stale && 'opacity-50')}
+                        >
                           {tab === 'power' && (
-                          <>
+                            <>
                               {energy.error && <p role="alert">{energy.error}</p>}
                               {energy.data && <EnergyChart energy={energy.data} />}
-                          </>
+                            </>
                           )}
                           {tab === 'hours' && (
-                          <>
+                            <>
                               {energy.error && <p role="alert">{energy.error}</p>}
                               {energy.data && <HourChart energy={energy.data} metric={metric} />}
-                          </>
+                            </>
                           )}
                           {tab === 'panels' && (
-                          <>
+                            <>
                               {panels.error && <p role="alert">{panels.error}</p>}
                               {panels.data && <Panels panels={panels.data} />}
-                          </>
+                            </>
                           )}
                         </Tabs>
                         {system.kind !== 'ecu' && (
-                          <Splits totals={energy.data?.totals ?? {}} battery={system.kind === 'storage'} />
+                          <div className={cx('transition-opacity duration-300', stale && 'opacity-50')}>
+                            <Splits totals={energy.data?.totals ?? {}} battery={system.kind === 'storage'} />
+                          </div>
                         )}
                       </div>
                     )}
@@ -355,37 +493,37 @@ function Dashboard({ demo }: { demo: boolean }) {
                 ))}
               </div>
             )}
-          </Tabs>
-        </>
-      )}
+          </>
+        )}
 
-      <footer>
-        {view !== 'years' && (
+        <footer className="mt-4 grid gap-2 border-t border-line pt-6 text-sm text-ink-2 [&_p]:max-w-[75ch]">
+          {view !== 'years' && (
+            <p>
+              <strong className="font-semibold text-ink">
+                {Math.round(lifetime).toLocaleString('en')} kWh {verb} since {plainDate(first)}
+              </strong>
+              {system.capacity_kw && ` by a ${system.capacity_kw} kW system`}.{' '}
+              {view === 'days' &&
+                'Month totals are in kWh. Pale blocks are days when your system sent no data.'}
+            </p>
+          )}
+          {!metered && !isHome && (
+            <p>Your home's consumption isn't here, because the system has no meter to measure it.</p>
+          )}
           <p>
-            <strong>
-              {Math.round(lifetime).toLocaleString('en')} kWh {verb} since {plainDate(first)}
-            </strong>
-            {system.capacity_kw && ` by a ${system.capacity_kw} kW system`}.{' '}
-            {view === 'days' &&
-              'Month totals are in kWh. Pale blocks are days when your system sent no data.'}
+            {updated &&
+              `Updated ${new Date(updated * 1000).toLocaleString('en-GB', {
+                day: 'numeric',
+                month: 'long',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}. `}
+            Your database updates every 4 hours during the day. {calls_this_month.toLocaleString('en')} requests
+            to APsystems this month.
           </p>
-        )}
-        {!metered && !isHome && (
-          <p>Your home's consumption isn't here, because the system has no meter to measure it.</p>
-        )}
-        <p>
-          {updated &&
-            `Updated ${new Date(updated * 1000).toLocaleString('en-GB', {
-              day: 'numeric',
-              month: 'long',
-              hour: '2-digit',
-              minute: '2-digit',
-            })}. `}
-          Your database updates every 4 hours during the day. {calls_this_month.toLocaleString('en')} requests
-          to APsystems this month.
-        </p>
-      </footer>
-    </main>
+        </footer>
+      </main>
+    </div>
   )
 }
 
@@ -393,11 +531,10 @@ export default function App() {
   const status = useApi<Status>('/api/status')
   if (status.error) {
     return (
-      <main className="setup">
-        <h1>Can't reach the backend</h1>
+      <Notice title="Can't reach the backend">
         <p role="alert">{status.error}</p>
-        <button onClick={() => location.reload()}>Try again</button>
-      </main>
+        <Button onClick={() => location.reload()}>Try again</Button>
+      </Notice>
     )
   }
   if (!status.data) return null

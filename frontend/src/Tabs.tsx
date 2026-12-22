@@ -1,4 +1,6 @@
-import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, type KeyboardEvent, type ReactNode } from 'react'
+import { useIndicator } from './hooks'
+import { cx } from './styles'
 
 interface Props<T extends string> {
   label: string
@@ -6,11 +8,13 @@ interface Props<T extends string> {
   active: T
   onChange: (key: T) => void
   children: ReactNode
+  /** Classes of the panel, such as a minimum height. */
+  className?: string
 }
 
-export function Tabs<T extends string>({ label, tabs, active, onChange, children }: Props<T>) {
+export function Tabs<T extends string>({ label, tabs, active, onChange, children, className }: Props<T>) {
   const id = useId()
-  const list = useRef<HTMLDivElement>(null)
+  const [list, box] = useIndicator<HTMLDivElement>(active)
 
   function onKeyDown(event: KeyboardEvent) {
     const index = tabs.findIndex((tab) => tab.key === active)
@@ -27,23 +31,49 @@ export function Tabs<T extends string>({ label, tabs, active, onChange, children
   }
 
   return (
-    <section>
-      <div className="tabs" role="tablist" aria-label={label} ref={list} onKeyDown={onKeyDown}>
-        {tabs.map(({ key, name }) => (
-          <button
-            key={key}
-            role="tab"
-            id={`${id}-${key}`}
-            aria-selected={key === active}
-            aria-controls={`${id}-panel`}
-            tabIndex={key === active ? 0 : -1}
-            onClick={() => onChange(key)}
-          >
-            {name}
-          </button>
-        ))}
+    <section className="min-w-0">
+      <div className="-mx-1 mb-4 overflow-x-auto px-1 [scrollbar-width:none]">
+        <div
+          className="relative flex w-max min-w-full gap-5 border-b border-line sm:gap-7"
+          role="tablist"
+          aria-label={label}
+          ref={list}
+          onKeyDown={onKeyDown}
+        >
+          {tabs.map(({ key, name }) => (
+            <button
+              key={key}
+              role="tab"
+              id={`${id}-${key}`}
+              data-active={key === active}
+              aria-selected={key === active}
+              aria-controls={`${id}-panel`}
+              tabIndex={key === active ? 0 : -1}
+              onClick={() => onChange(key)}
+              className={cx(
+                'min-h-11 rounded-t-md whitespace-nowrap transition-colors duration-200 focus-visible:outline-offset-[-3px] max-sm:text-[0.9375rem]',
+                key === active ? 'font-semibold text-ink' : 'text-ink-2 hover:text-ink',
+              )}
+            >
+              {name}
+            </button>
+          ))}
+          {box && (
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-px h-[3px] rounded-full bg-ink transition-[left,width] duration-300 ease-out-soft"
+              style={{ left: box.left, width: box.width }}
+            />
+          )}
+        </div>
       </div>
-      <div className="tab-panel" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${active}`}>
+      <div
+        key={active}
+        className={cx('motion-safe:animate-enter', className)}
+        role="tabpanel"
+        id={`${id}-panel`}
+        aria-labelledby={`${id}-${active}`}
+      >
         {children}
       </div>
     </section>

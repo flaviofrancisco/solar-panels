@@ -1,6 +1,6 @@
 # Solar panels
 
-A dashboard for an APsystems solar system. The main page shows the power right now, as a sun that shines brighter the more your panels produce and a moon at night, with today's energy and the capacity of the panels. From there you open three views.
+A dashboard for an APsystems solar system. The main page shows the power right now, as a sun that shines brighter the more your panels produce and a moon at night, with today's energy and the capacity of the panels. The sun moves along an arc between the estimated sunrise and sunset. A bar at the top of the page (at the bottom on phones) switches between Now, Day by day, Months by year and Year by year.
 
 In the first, every day since installation is a bar, with one row per year on the same calendar. Select a day to see its power curve, the energy of each hour and the output of each panel. Two more tabs compare the same month across years, and whole years. Select a month there to see it day by day, and a day to see its hours and power curve. If the system has a meter or storage unit, it also shows consumption and grid use.
 
@@ -10,7 +10,7 @@ React frontend, FastAPI backend, SQLite database. The backend signs the requests
 
 These show the demo mode, so the numbers are made up.
 
-**Main page:** the power right now, with a sun that follows it, today's energy and the capacity of the panels.
+**Main page:** the power right now, with a sun that follows the time of day along an arc, today's energy and the capacity of the panels.
 
 ![Main page at midday in June: a bright sun with 3.08 kW, 25.6 kWh today, 4.92 kW capacity and buttons to the three views](docs/screenshots/main.png)
 
@@ -97,4 +97,4 @@ API reference: [APsystems OpenAPI User Manual](https://file.apsystemsema.com:808
 
 © 2026 Flavio Francisco. Licensed under [Creative Commons Attribution 4.0 International](LICENSE) (CC BY 4.0): you may use, share and change it, also commercially, as long as you give credit, link to the license and say what you changed.
 
-The Figtree font has its own license, the [SIL Open Font License](frontend/public/OFL.txt).
+The Figtree and Bricolage Grotesque fonts have their own license, the [SIL Open Font License](frontend/public/OFL.txt).
