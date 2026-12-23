@@ -99,6 +99,10 @@ API reference: [APsystems OpenAPI User Manual](https://file.apsystemsema.com:808
 
 ## License
 
-© 2026 Flavio Francisco. Licensed under [Creative Commons Attribution 4.0 International](LICENSE) (CC BY 4.0): you may use, share and change it, also commercially, as long as you give credit, link to the license and say what you changed.
+Copyright © 2026 Flavio Francisco. All rights reserved.
+
+**Commercial use is reserved to the copyright holder.** Nobody else may use this project commercially without a written commercial license, which requires paying royalties or fees on agreed terms. To request one, contact Flavio Francisco.
+
+Non-commercial use is allowed under [Creative Commons Attribution-NonCommercial 4.0 International](LICENSE) (CC BY-NC 4.0): you may use, share and change it for non-commercial purposes, as long as you give credit, link to the license and say what you changed.
 
 The Figtree font has its own license, the [SIL Open Font License](frontend/public/OFL.txt).
