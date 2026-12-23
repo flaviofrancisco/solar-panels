@@ -18,6 +18,10 @@ At night:
 
 ![Main page at night: a dark sky with stars, a new moon and 0 W](docs/screenshots/main-night.png)
 
+On a phone, the bar that switches pages moves to the bottom:
+
+<img src="docs/screenshots/main-mobile.png" width="390" alt="Main page on a phone at midday in June: the sun on its arc above 2.42 kW, 19.5 kWh today, and the tab bar with Now, Days, Months and Years at the bottom">
+
 **Day by day:** every day since installation, with the details of the selected day.
 
 ![Daily production in one row per year, with the power curve of 14 June 2026 and where the energy went](docs/screenshots/day.png)
