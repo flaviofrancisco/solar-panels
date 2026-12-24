@@ -36,6 +36,14 @@ export interface Energy {
 /** Totals of one day. A metric is null when the system sent nothing. */
 export type Day = { date: string } & Partial<Record<Metric, number | null>>
 
+/** When a saved day's output started and ended. Hours are null when the system sent nothing. */
+export interface SunDay {
+  date: string
+  first: string | null
+  last: string | null
+  hours: number | null
+}
+
 export interface Panel {
   inverter: string
   channel: string

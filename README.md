@@ -1,8 +1,10 @@
 # Solar panels
 
-A dashboard for an APsystems solar system. The main page shows the power right now, as a sun that shines brighter the more your panels produce and a moon in its current phase at night, with today's energy and the capacity of the panels. The sun moves along an arc between the estimated sunrise and sunset. The top of every page is a sky that follows the time of day at the panels, and turns grey when they produce much less than a clear sky would give. A bar at the top of the page (at the bottom on phones) switches between Now, Day by day, Months by year and Year by year.
+A dashboard for an APsystems solar system. The main page shows the power right now, as a sun that shines brighter the more your panels produce and a moon in its current phase at night, with today's energy and the capacity of the panels. The sun moves along an arc between the estimated sunrise and sunset. The top of every page is a sky that follows the time of day at the panels, and turns grey when they produce much less than a clear sky would give. A bar at the top of the page (at the bottom on screens narrower than 1024 px, such as phones) switches between Now, Day by day, Months by year, Year by year and Sun hours.
 
 In the first, every day since installation is a bar, with one row per year on the same calendar. Select a day to see its power curve, the energy of each hour and the output of each panel. Two more tabs compare the same month across years, and whole years. Select a month there to see it day by day, and a day to see its hours and power curve. If the system has a meter or storage unit, it also shows consumption and grid use.
+
+Sun hours is a heat map of one year, with the days 1 to 31 as rows, the months as columns and a list to choose the year. Each cell is the time from the first to the last reading with output that day, and below are the total hours of each month and the average per day. Select a day to open it in Day by day. Today is left out.
 
 React frontend, FastAPI backend, SQLite database. The backend signs the requests, so the app secret never reaches the browser.
 
@@ -64,6 +66,7 @@ A background sync fills it while the app runs:
 - History since installation is loaded step by step: yearly and monthly totals, then the output of each panel (APsystems only has the last 3 to 4 months), then the power curve of every day. A period that ended more than 3 days ago is loaded once and never again.
 - The sync stops at 900 requests per month, because the free APsystems plan is reported to allow 1,000. Set `MONTHLY_BUDGET` in `.env` to change that. History only uses what the regular updates leave over, so it can take a few months to complete.
 - If APsystems fails, the app shows the saved data and says so.
+- Sun hours reads only what is saved, so opening it costs no requests. Days that aren't saved yet are empty cells until the sync adds them. Demo mode makes them up right away.
 
 The database is one file, `data/solar.sqlite3`. Any SQLite viewer can open it. `responses` has one row per request, `calls` the number of requests per month.
 
@@ -92,6 +95,7 @@ To see the app with made-up data, including consumption: `DEMO=1 ./dev.sh`.
 
 - The power on the main page is the last saved reading, with its time below it. It can be up to 4 hours old during the day. Press Refresh for the newest one.
 - Day and night on the main page are estimated from the system's time zone, so they can be some minutes off.
+- Sun hours are measured to 5 minutes on systems with one device. With several devices they come from hourly energy, so every hour with any output counts whole.
 - The app has no login. Any device on the same network can open it, at `http://<this computer's address>:8000`, so don't forward the port on your router. To limit it to this computer, change `0.0.0.0` to `127.0.0.1` in `compose.yaml`.
 - If some ECUs have a meter or storage unit and others don't, only those with one are counted.
 

@@ -90,6 +90,27 @@ def hourly(times: list[str], power: list[float | None], total: float | None = No
     return [None if value is None else round(value * scale, 3) for value in hours]
 
 
+def minutes(time: str) -> int:
+    return int(time[:2]) * 60 + int(time[3:5])
+
+
+def generation_span(times: list[str], values: list[float | None], step: int) -> dict[str, Any]:
+    """First and last reading with output, and the hours between them.
+
+    `step` is the length of one reading in minutes: 60 for hourly energy, where an hour with
+    output counts whole, or 0 for power readings, which are moments.
+    """
+    lit = [time for time, value in zip(times, values, strict=False) if value]
+    if not lit:
+        return {"first": None, "last": None, "hours": 0.0}
+    end = minutes(lit[-1]) + step
+    return {
+        "first": lit[0][:5],
+        "last": f"{end // 60:02d}:{end % 60:02d}",
+        "hours": round((end - minutes(lit[0])) / 60, 2),
+    }
+
+
 def virtual_id(ecu_id: str) -> str:
     """Shared systems use "main-virtual" ids; data endpoints want the virtual part."""
     return ecu_id.rsplit("-", 1)[-1]
@@ -268,14 +289,27 @@ class SolarService:
         }
         return {**result, "hours": series} if period == "day" else result
 
-    async def _power(self, system: System, day: date, today: date) -> dict[str, Any]:
+    @staticmethod
+    def _power_request(system: System, day: date) -> tuple[str, dict[str, str]]:
+        """The 5-minute power of a system with one device."""
         action = "energy" if system.kind == "ecu" else "period"
-        data = await self._get(
-            f"{API}/{system.sid}/devices/{system.kind}/{action}/{system.device_ids[0]}",
-            end=day,
-            energy_level="minutely",
-            date_range=day.isoformat(),
-        )
+        path = f"{API}/{system.sid}/devices/{system.kind}/{action}/{system.device_ids[0]}"
+        return path, {"energy_level": "minutely", "date_range": day.isoformat()}
+
+    @staticmethod
+    def _hour_requests(system: System, day: date) -> list[tuple[str, dict[str, str]]]:
+        """The hourly energy of a system with several devices, as `energy` asks for it."""
+        params = {"energy_level": "hourly", "date_range": day.isoformat()}
+        if system.kind == "ecu":
+            return [(f"{API}/energy/{system.sid}", params)]
+        return [
+            (f"{API}/{system.sid}/devices/{system.kind}/period/{eid}", params)
+            for eid in system.device_ids
+        ]
+
+    async def _power(self, system: System, day: date, today: date) -> dict[str, Any]:
+        path, params = self._power_request(system, day)
+        data = await self._get(path, end=day, **params)
         if not data:
             return {"unit": "W", "labels": [], "series": {}, "totals": {}, "hours": {}}
 
@@ -326,6 +360,47 @@ class SolarService:
                     values = {metric: series[i] for metric, series in month["series"].items()}
                     days.append({"date": day, **values})
         return days
+
+    async def sun_hours(self, system: System, load: bool = False) -> list[dict[str, Any]]:
+        """When each past day's output started and ended, from saved data only.
+
+        Days that aren't saved yet are left out: the background sync fills them in, so this costs
+        no request. `load` asks for the missing ones instead, which only demo mode may do.
+        Days whose saved answer is empty have no times and `hours` None.
+        """
+        today = system.today()
+        first = system.created or today.replace(month=1, day=1)
+        single = len(system.device_ids) == 1
+
+        async def read(path: str, params: dict[str, str], day: date) -> tuple[bool, Any]:
+            if load:
+                return True, await self._get(path, end=day, **params)
+            saved = await self._cache.saved(path, params)
+            return saved is not None, saved.data if saved else None
+
+        rows = []
+        for offset in range((today - first).days):
+            day = first + timedelta(days=offset)
+            if single:
+                found, data = await read(*self._power_request(system, day), day)
+                if not found:
+                    continue
+                power = (data or {}).get("power") or ([] if system.kind == "ecu" else {})
+                values = power if system.kind == "ecu" else power.get("produced") or []
+                times = (data or {}).get("time") or []
+                span = generation_span(times, [number(v) for v in values], 0) if data else None
+            else:
+                answers = [await read(path, params, day) for path, params in self._hour_requests(system, day)]
+                if not all(found for found, _ in answers):
+                    continue
+                results = [data for _, data in answers if data]
+                hours = add_lists(
+                    [[number(v) for v in (r if system.kind == "ecu" else r.get("produced") or [])] for r in results]
+                )
+                times = [f"{hour:02d}:00" for hour in range(len(hours))]
+                span = generation_span(times, hours, 60) if results else None
+            rows.append({"date": day, **(span or {"first": None, "last": None, "hours": None})})
+        return rows
 
     async def panels(self, system: System, day: date) -> list[dict[str, Any]]:
         today = system.today()

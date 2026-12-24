@@ -94,11 +94,16 @@ class DemoClient:
         energy, rng = day_energy(day), random.Random(day.toordinal())
         now = datetime.now()
         last = now.hour * 60 + now.minute if day == now.date() else 24 * 60
+        # Long summer days and short winter ones, with a little haze at either end.
+        length = 12 + 3.5 * math.cos(2 * math.pi * (day.timetuple().tm_yday - 172) / 365)
+        rise = 12.5 - length / 2 + rng.uniform(0, 0.5)
+        length -= rng.uniform(0, 1)
         times, produced, consumed = [], [], []
         for minute in range(0, last, 5):
             hour = minute / 60
-            sun = max(0.0, math.sin(math.pi * (hour - 6.5) / 12)) if 6.5 < hour < 18.5 else 0.0
-            produced.append(f"{energy['produced'] * 131 * sun**1.6 * rng.uniform(0.85, 1.05):.1f}")
+            sun = max(0.0, math.sin(math.pi * (hour - rise) / length)) if rise < hour < rise + length else 0.0
+            scale = 131 * 12 / length
+            produced.append(f"{energy['produced'] * scale * sun**1.6 * rng.uniform(0.85, 1.05):.1f}")
             peaks = math.exp(-((hour - 7.5) ** 2)) + 1.8 * math.exp(-((hour - 19.5) ** 2) / 3)
             consumed.append(f"{(250 + 900 * peaks) * rng.uniform(0.85, 1.2):.1f}")
             times.append(f"{minute // 60:02d}:{minute % 60:02d}")

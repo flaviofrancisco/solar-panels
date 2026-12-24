@@ -7,7 +7,7 @@ import pytest
 from app.apsystems import APsystemsClient, APsystemsError, sign
 from app.cache import Cache, is_final
 from app.demo import DemoClient
-from app.service import SolarService, hourly
+from app.service import SolarService, generation_span, hourly
 from app.store import MemoryStore, Saved, SQLiteStore
 from app.sun import sun_times
 from app.sync import history_allowance, sync_once
@@ -195,6 +195,51 @@ def test_hours_bridge_gaps_and_keep_dark_hours():
     assert gap[9] == pytest.approx(0.3) and gap[10] == pytest.approx(0.35)
     assert hourly(["09:00", "09:05"], [0.0, None], 0.0)[9] == 0
     assert hourly([], [], 1.0) == [None] * 24
+
+
+def test_generation_span():
+    times = ["06:55", "07:00", "07:05", "12:00", "19:40", "19:45"]
+    assert generation_span(times, [0, 3, 80, 900, 4, 0], 0) == {
+        "first": "07:00", "last": "19:40", "hours": 12.67}
+    # A whole hour counts once it has output.
+    assert generation_span(["06:00", "07:00", "08:00"], [None, 0.1, 0.4], 60) == {
+        "first": "07:00", "last": "09:00", "hours": 2.0}
+    assert generation_span(["06:00"], [0], 0) == {"first": None, "last": None, "hours": 0.0}
+
+
+def test_sun_hours_use_saved_days_only():
+    day = date(2024, 1, 2)
+    client = FakeClient({**details(0), "/ecu/energy/": {
+        "time": ["08:00", "08:05", "16:30"], "power": ["0", "40", "12"], "today": "1"}})
+    service = make(client)
+
+    async def run():
+        system = await service.system()
+        await service.energy(system, "day", day)
+        calls = len(client.calls)
+        return await service.sun_hours(system), len(client.calls) - calls
+
+    rows, calls = asyncio.run(run())
+    assert calls == 0
+    assert rows == [{"date": day, "first": "08:05", "last": "16:30", "hours": 8.42}]
+
+
+def test_sun_hours_of_two_meters_read_what_the_day_saved():
+    day = date(2024, 1, 3)
+    hours = [None] * 7 + ["0.2", "1", "0"] + [None] * 14
+    client = FakeClient({
+        "/details/": {"ecu": ["A", "B"], "create_date": "2024-01-01"},
+        "/systems/inverters/": [{"eid": "A", "type": 1}, {"eid": "B", "type": 1}],
+        "/period/": {"time": [f"{h:02d}" for h in range(24)], "produced": hours},
+    })
+    service = make(client)
+
+    async def run():
+        system = await service.system()
+        await service.energy(system, "day", day)
+        return await service.sun_hours(system)
+
+    assert asyncio.run(run()) == [{"date": day, "first": "07:00", "last": "09:00", "hours": 2.0}]
 
 
 def test_storage_system_reports_battery():

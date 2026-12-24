@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { kwh, useApi, type Day, type Energy, type Overview, type Panel, type Status } from './api'
+import { kwh, useApi, type Day, type Energy, type Overview, type Panel, type Status, type SunDay } from './api'
 import { addDays, bestMonth, fullDate, plainDate, samePeriod, usual } from './dates'
 import { MonthsByYear, YearByYear } from './Comparisons'
 import { EnergyChart } from './EnergyChart'
@@ -8,6 +8,8 @@ import { HomeSheet, HomeSky } from './Home'
 import { HourChart } from './HourChart'
 import { Panels } from './Panels'
 import { Splits } from './Splits'
+import { defaultSunYear, duration, yearSummary } from './sun'
+import { SunHours } from './SunHours'
 import { Tabs } from './Tabs'
 import { Year } from './Year'
 import { Button, Icon, Light, Segmented } from './ui'
@@ -16,19 +18,20 @@ import { Stars } from './Sky'
 import { lastReading, PLAIN_SKY, skyAt, useNow, type Sky } from './skyColors'
 import { controlClass, cx, heading, shell, skyButton } from './styles'
 
-export type View = 'days' | 'months' | 'years'
+export type View = 'days' | 'months' | 'years' | 'sun'
 type Tab = 'power' | 'hours' | 'panels'
 
 const VIEWS: { key: View; name: string }[] = [
   { key: 'days', name: 'Day by day' },
   { key: 'months', name: 'Months by year' },
   { key: 'years', name: 'Year by year' },
+  { key: 'sun', name: 'Sun hours' },
 ]
 
 /** The pages in the header, with the short names of the bar at the bottom of phones. */
 const PAGES: { key: View | 'home'; name: string; short: string }[] = [
   { key: 'home', name: 'Now', short: 'Now' },
-  ...VIEWS.map(({ key, name }) => ({ key, name, short: { days: 'Days', months: 'Months', years: 'Years' }[key] })),
+  ...VIEWS.map(({ key, name }) => ({ key, name, short: { days: 'Days', months: 'Months', years: 'Years', sun: 'Sun' }[key] })),
 ]
 
 const TABS: { key: Tab; name: string }[] = [
@@ -231,9 +234,9 @@ function TabBar({ view }: NavProps) {
   return (
     <nav
       aria-label="Pages"
-      className="tab-bar fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="tab-bar fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      <div ref={ref} className="relative grid grid-cols-4">
+      <div ref={ref} className="relative grid grid-cols-5">
         {box && (
           <span
             aria-hidden="true"
@@ -271,11 +274,11 @@ function Header({ view, status, busy, onRefresh }: HeaderProps) {
   return (
     <header className="sky site-header sticky top-0 z-30 bg-sky">
       <div className={cx(shell, 'flex min-h-16 items-center gap-4 py-2')}>
-        <a href="#home" className="mr-auto flex items-center gap-2.5 rounded-lg text-lg font-bold tracking-[-0.01em] md:mr-2">
+        <a href="#home" className="mr-auto flex items-center gap-2.5 rounded-lg text-lg font-bold tracking-[-0.01em] lg:mr-2">
           <Logo className="size-7" />
           Solar panels
         </a>
-        <nav aria-label="Pages" className="max-md:hidden">
+        <nav aria-label="Pages" className="max-lg:hidden">
           <SkyLinks view={view} />
         </nav>
         <p className="ml-auto text-sm font-medium max-xl:hidden">{status}</p>
@@ -301,6 +304,7 @@ function Dashboard({ demo }: { demo: boolean }) {
   const [hovered, setHovered] = useState<string | null>(null)
   const [view, setView] = useView()
   const [tab, setTab] = useState<Tab>('power')
+  const [chosenSunYear, setSunYear] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
   const now = useNow()
 
@@ -326,6 +330,8 @@ function Dashboard({ demo }: { demo: boolean }) {
     settled && !isHome && tab === 'panels' ? `/api/panels?day=${settled}` : null,
     refresh,
   )
+  // Saved data only, so this page costs no requests.
+  const sunDays = useApi<SunDay[]>(view === 'sun' ? '/api/sun-hours' : null, refresh)
   const years = useMemo(() => groupByYear(history.data ?? []), [history.data])
   const holdYear = useSteadyYear(day?.slice(0, 4))
 
@@ -384,7 +390,9 @@ function Dashboard({ demo }: { demo: boolean }) {
   const lifetime = days.reduce((sum, row) => sum + (row[metric] ?? 0), 0)
   const metered = days.some((row) => row.consumed != null)
   const verb = metric === 'produced' ? 'produced' : 'used'
-  const busy = overview.loading || history.loading || energy.loading || panels.loading
+  const busy = overview.loading || history.loading || energy.loading || panels.loading || sunDays.loading
+  const sunYear = chosenSunYear ?? defaultSunYear(sunDays.data ?? [], today)
+  const sun = yearSummary(sunDays.data ?? [], sunYear)
   const waiting = settled !== day
   const top = bestMonth(years, metric)
   const period = samePeriod(years, metric, today)
@@ -406,7 +414,7 @@ function Dashboard({ demo }: { demo: boolean }) {
 
   return (
     <div
-      className={cx(fades && 'sky-root', 'min-h-dvh pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0')}
+      className={cx(fades && 'sky-root', 'min-h-dvh pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pb-0')}
       style={skyStyle(sky)}
     >
       <Header view={view} status={status} busy={busy} onRefresh={() => setRefresh(refresh + 1)} />
@@ -468,6 +476,27 @@ function Dashboard({ demo }: { demo: boolean }) {
                 )}
               </div>
             )}
+            {view === 'sun' && (
+              <div className="grid gap-3">
+                <h1 tabIndex={-1} className="grid gap-1">
+                  <span className={titleLabel}>Sun hours in {sunYear}</span>
+                  <span className={titleText}>
+                    {sunDays.data ? `${Math.round(sun.total).toLocaleString('en')} h` : '…'}
+                  </span>
+                  {sunDays.data && (
+                    <span className={titleRest}>
+                      of output over {sun.count.toLocaleString('en')} {sun.count === 1 ? 'day' : 'days'}
+                    </span>
+                  )}
+                </h1>
+                {sun.longest?.hours && sun.shortest?.hours && (
+                  <p className="max-w-[60ch] text-sky-ink-2">
+                    Longest {duration(sun.longest.hours)}, on {plainDate(sun.longest.date)}. Shortest{' '}
+                    {duration(sun.shortest.hours)}, on {plainDate(sun.shortest.date)}.
+                  </p>
+                )}
+              </div>
+            )}
             {view === 'years' && (
               <div className="grid gap-3">
                 <h1 tabIndex={-1} className="grid gap-1">
@@ -498,7 +527,7 @@ function Dashboard({ demo }: { demo: boolean }) {
               <HomeSheet overview={overview.data} days={days} energy={todayEnergy} sky={sky} onOpen={setView} />
             ) : (
               <>
-                {(metered || view === 'days') && (
+                {view !== 'sun' && (metered || view === 'days') && (
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
                     {view === 'days' && (
                       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Day">
@@ -550,6 +579,34 @@ function Dashboard({ demo }: { demo: boolean }) {
                   />
                 )}
                 {view === 'years' && <YearByYear years={years} metric={metric} today={today} />}
+                {view === 'sun' &&
+                  (sunDays.data ? (
+                    sunDays.data.length ? (
+                      <SunHours
+                        days={sunDays.data}
+                        year={sunYear}
+                        today={today}
+                        onYear={setSunYear}
+                        onOpenDay={(next) => {
+                          select(next)
+                          setView('days')
+                        }}
+                      />
+                    ) : (
+                      <p className="max-w-[62ch] text-ink-2">
+                        No days are saved yet. The background sync saves the power of each past day, newest
+                        first, and they appear here as it does.
+                      </p>
+                    )
+                  ) : sunDays.error ? (
+                    <p role="alert" className={alertClass}>
+                      {sunDays.error}
+                    </p>
+                  ) : (
+                    <p role="status" className="text-ink-2 motion-safe:animate-pulse-soft">
+                      Reading the saved days…
+                    </p>
+                  ))}
                 {view === 'days' && (
                   <div className="grid gap-8">
                     {years.map(([year, rows]) => (
@@ -620,7 +677,7 @@ function Dashboard({ demo }: { demo: boolean }) {
                   {view === 'days' && 'Month totals are in kWh. Pale lines are days when your system sent no data.'}
                 </p>
               )}
-              {!metered && !isHome && (
+              {!metered && !isHome && view !== 'sun' && (
                 <p>Your home's consumption isn't here, because the system has no meter to measure it.</p>
               )}
               <p>

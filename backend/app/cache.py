@@ -24,6 +24,10 @@ def is_final(saved: Saved, end: date | None) -> bool:
     return saved.at >= datetime.combine(end, time(), UTC) + settle
 
 
+def cache_key(path: str, params: dict[str, str]) -> str:
+    return f"{path}?{json.dumps(params, sort_keys=True)}"
+
+
 class Cache:
     def __init__(self, store: Store):
         self.store = store
@@ -42,7 +46,7 @@ class Cache:
 
         `end` is the last day the data covers. `refresh` ignores saved data unless it is final.
         """
-        key = f"{path}?{json.dumps(params, sort_keys=True)}"
+        key = cache_key(path, params)
         # The lock makes simultaneous requests for one key cost a single call.
         async with self._locks[key]:
             saved = await self.store.load(key)
@@ -63,3 +67,7 @@ class Cache:
             saved = Saved(data, datetime.now(UTC))
             await self.store.save(key, path, params, saved)
             return saved, None
+
+    async def saved(self, path: str, params: dict[str, str]) -> Saved | None:
+        """What is stored for this request, without ever asking APsystems."""
+        return await self.store.load(cache_key(path, params))

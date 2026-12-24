@@ -102,6 +102,12 @@ async def days(service: Service) -> list[dict]:
     return await service.days(await service.system())
 
 
+@app.get("/api/sun-hours")
+async def sun_hours(service: Service) -> list[dict]:
+    # Only saved data, so the page costs no requests. Demo data is free to make up.
+    return await service.sun_hours(await service.system(), load=load_settings().demo)
+
+
 @app.get("/api/panels")
 async def panels(service: Service, day: date) -> list[dict]:
     return await service.panels(await service.system(), day)
