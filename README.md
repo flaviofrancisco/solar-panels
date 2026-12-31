@@ -70,6 +70,8 @@ A background sync fills it while the app runs:
 
 The database is one file, `data/solar.sqlite3`. Any SQLite viewer can open it. `responses` has one row per request, `calls` the number of requests per month.
 
+If the drive with the database disconnects, the app opens the file again on the next query. While that fails, pages show the error and `docker compose ps` reports the app as unhealthy. If it stays that way once the drive is back, run `docker compose restart app`.
+
 To back it up, stop the app and copy the file. To restore it, put the copy back the same way.
 
 ```sh

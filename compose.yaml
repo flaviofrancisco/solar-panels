@@ -12,7 +12,7 @@ services:
       - ./data:/app/data
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "/app/backend/.venv/bin/python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/api/status')"]
+      test: ["CMD", "/app/backend/.venv/bin/python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/api/health')"]
       interval: 30s
       timeout: 5s
       start_period: 10s

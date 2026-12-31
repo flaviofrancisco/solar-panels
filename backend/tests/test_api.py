@@ -1,4 +1,5 @@
 import asyncio
+import sqlite3
 from datetime import UTC, date, datetime, timedelta
 
 import httpx
@@ -156,6 +157,57 @@ def test_sqlite_store(tmp_path):
         assert await reopened.load("k") == second
         assert await reopened.calls_this_month() == 2
         reopened.close()
+
+    asyncio.run(run())
+
+
+class LostConnection:
+    """A connection whose every query fails, as when the drive disconnects."""
+
+    def __init__(self, code=sqlite3.SQLITE_IOERR_READ):
+        self.code = code
+
+    def execute(self, *_):
+        error = sqlite3.OperationalError("disk I/O error")
+        error.sqlite_errorcode = self.code
+        raise error
+
+    def close(self):
+        pass
+
+
+def test_sqlite_store_reopens_after_disk_error(tmp_path):
+    path = tmp_path / "solar panels.sqlite3"
+    saved = Saved({"power": ["1"]}, datetime(2026, 5, 10, tzinfo=UTC))
+
+    async def run():
+        store = SQLiteStore(path)
+        await store.save("k", "/x", {}, saved)
+        store._db.close()
+
+        store._db = LostConnection()
+        assert await store.load("k") == saved
+        store._db = LostConnection()
+        await store.count_call()
+        assert await store.calls_this_month() == 1
+
+        # While the file is missing it must fail, without creating an empty database.
+        store._db.close()
+        store._db = LostConnection()
+        moved = path.rename(tmp_path / "moved")
+        with pytest.raises(sqlite3.OperationalError):
+            await store.check()
+        assert not path.exists()
+        moved.rename(path)
+        await store.check()
+        assert await store.load("k") == saved
+        store._db.close()
+
+        # Reopening doesn't help against other errors.
+        store._db = LostConnection(sqlite3.SQLITE_FULL)
+        with pytest.raises(sqlite3.OperationalError):
+            await store.check()
+        assert isinstance(store._db, LostConnection)
 
     asyncio.run(run())
 

@@ -70,6 +70,13 @@ def status() -> dict:
     return {"missing": settings.missing, "demo": settings.demo}
 
 
+@app.get("/api/health")
+async def health(request: Request) -> dict:
+    """For the Docker health check. Fails with 503 if the database can't be used."""
+    await request.app.state.cache.store.check()
+    return {"ok": True}
+
+
 @app.get("/api/overview")
 async def overview(request: Request, service: Service) -> dict:
     system = await service.system()
